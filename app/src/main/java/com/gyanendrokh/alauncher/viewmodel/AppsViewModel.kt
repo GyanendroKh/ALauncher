@@ -6,9 +6,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gyanendrokh.alauncher.LauncherApplication
 import com.gyanendrokh.alauncher.data.AppRepository
+import com.gyanendrokh.alauncher.data.AppUsage
 import com.gyanendrokh.alauncher.data.MatchQuality
 import com.gyanendrokh.alauncher.data.search
 import com.gyanendrokh.alauncher.data.sortedByUsage
+import com.gyanendrokh.alauncher.data.timeOfDay
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
 import com.gyanendrokh.alauncher.recognition.chooseLetter
@@ -30,7 +32,7 @@ data class HomeState(
     val isLoading: Boolean = true,
     /** The letters drawn so far. */
     val query: String = "",
-    /** The apps matching [query], or the most used ones outside of the dock when it is empty. */
+    /** The apps matching [query], or the ones outside of the dock that are used around this time. */
     val apps: List<AppEntity> = emptyList(),
     val showHint: Boolean = false
 )
@@ -41,15 +43,17 @@ data class DrawerState(
     val apps: List<AppEntity> = emptyList()
 )
 
+private data class UsageSnapshot(val apps: Map<String, AppUsage>, val now: Long)
+
 class AppsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = (application as LauncherApplication).appRepository
     private val preferences = (application as LauncherApplication).preferences
     private val recognizer = LetterRecognizer(application)
 
-    // Only updated while the home screen is out of sight. The apps would otherwise change places
+    // Only updated when the launcher is left or shown again. The apps would otherwise change places
     // right when one of them is tapped.
-    private val usage = MutableStateFlow(preferences.usage)
+    private val usage = MutableStateFlow(currentUsage())
     private val homeQuery = MutableStateFlow("")
 
     private val _drawerQuery = MutableStateFlow("")
@@ -80,7 +84,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     ) { apps, dock, usage, query, scribbleLearned ->
         if (apps == null) return@combine HomeState()
 
-        val byUsage = apps.sortedByUsage(usage, System.currentTimeMillis())
+        val byUsage = apps.sortedByUsage(usage.apps, usage.now, timeOfDay(usage.now))
         HomeState(
             isLoading = false,
             query = query,
@@ -105,13 +109,18 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Call when the launcher is left, or when the home button is pressed while it is open. */
     fun reset() {
-        usage.value = preferences.usage
+        usage.value = currentUsage()
         homeQuery.value = ""
         _drawerQuery.value = ""
         _resetEvents.tryEmit(Unit)
     }
 
-    fun refresh() = repository.refresh()
+    /** Call when the launcher is shown. */
+    fun refresh() {
+        // Other apps may be used at this time than when the launcher was left.
+        usage.value = currentUsage()
+        repository.refresh()
+    }
 
     fun onScribble(strokes: List<List<Offset>>) {
         viewModelScope.launch {
@@ -161,6 +170,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         recognizer.close()
     }
+
+    private fun currentUsage() = UsageSnapshot(preferences.usage, System.currentTimeMillis())
 
     private fun dockApps(apps: List<AppEntity>, keys: List<String>?): List<AppEntity> =
         keys?.mapNotNull { key -> apps.find { it.key == key } } ?: repository.defaultDock(apps)
