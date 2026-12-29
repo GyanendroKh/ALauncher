@@ -1,9 +1,18 @@
 package com.gyanendrokh.alauncher.model
 
-import android.graphics.drawable.Drawable
-
+/**
+ * A launchable activity. A package can have several of them, and the same one can exist once per
+ * user profile (personal and work).
+ */
 data class AppEntity(
     val label: String,
     val packageName: String,
-    val icon: Drawable
-)
+    val activityName: String,
+    val userSerial: Long = 0,
+    val isSystemApp: Boolean = false,
+    /** Changes whenever the package is updated, so that a cached icon is not reused. */
+    val iconVersion: Int = 0
+) {
+    /** Unique among the installed apps, and stable across restarts. */
+    val key: String = "$packageName/$activityName#$userSerial"
+}

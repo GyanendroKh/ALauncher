@@ -1,65 +1,99 @@
 package com.gyanendrokh.alauncher.navigation
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.gyanendrokh.alauncher.navigation.screen.MainScreen
-import com.gyanendrokh.alauncher.navigation.screen.SettingsScreen
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.gyanendrokh.alauncher.R
+import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.ui.screen.MainScreen
+import com.gyanendrokh.alauncher.ui.screen.SettingsScreen
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 
+private data object Main : NavKey
+
+private data object Settings : NavKey
+
+private const val HOME_SCRIM = 0.25f
+private const val LIST_SCRIM = 0.6f
+
 @Composable
-fun Navigation() {
-    val lifecycleOwner = LocalLifecycleOwner.current
+fun Navigation(viewModel: AppsViewModel) {
+    val context = LocalContext.current
 
-    val navController = rememberNavController()
-    val appsViewModel: AppsViewModel = viewModel()
-    val enableBackHandler = remember {
-        mutableStateOf(true)
-    }
+    // Kept while the screen rotates, but not when the process is killed in the background: the home
+    // button has to lead to the home screen, not to where the launcher was left.
+    val backStack = retain { mutableStateListOf<NavKey>(Main) }
+    val pagerState = retain { PagerState { 2 } }
 
-    DisposableEffect(lifecycleOwner) {
-        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-            enableBackHandler.value = !destination.route.equals("main")
-        }
+    // There is nothing behind the launcher that back could lead to. NavDisplay and the screens
+    // handle back before this does.
+    BackHandler {}
 
-        navController.addOnDestinationChangedListener(listener)
-
-        onDispose {
-            navController.removeOnDestinationChangedListener(listener)
+    LaunchedEffect(viewModel) {
+        viewModel.resetEvents.collect {
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            pagerState.requestScrollToPage(0)
         }
     }
 
-    BackHandler(enabled = enableBackHandler.value) {
-        navController.navigateUp()
+    val resources = LocalResources.current
+    val openApp = remember(context, resources, viewModel) {
+        { app: AppEntity ->
+            if (!viewModel.launchApp(app)) {
+                val message = resources.getString(R.string.unable_to_open, app.label)
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
-    NavHost(
+    Box(
         modifier = Modifier
-            .background(Color.Black.copy(alpha = 0.25f))
-            .windowInsetsPadding(WindowInsets.statusBars),
-        navController = navController,
-        startDestination = Screen.Main.route
-    ) {
-        composable(Screen.Main.route) {
-            MainScreen(navController, appsViewModel)
-        }
+            .fillMaxSize()
+            .drawBehind {
+                // Lists of apps need more contrast with the wallpaper than the home screen.
+                val drawerFraction = if (backStack.size > 1) {
+                    1f
+                } else {
+                    (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                }
+                val alpha = HOME_SCRIM + (LIST_SCRIM - HOME_SCRIM) * drawerFraction
 
-        composable(Screen.Settings.route) {
-            SettingsScreen(navController, appsViewModel)
-        }
+                drawRect(Color.Black.copy(alpha = alpha))
+            }
+    ) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            entryProvider = entryProvider {
+                entry<Main> {
+                    MainScreen(
+                        viewModel = viewModel,
+                        pagerState = pagerState,
+                        onOpenApp = openApp,
+                        onSettingsClick = dropUnlessResumed { backStack.add(Settings) }
+                    )
+                }
+
+                entry<Settings> {
+                    SettingsScreen(viewModel = viewModel, onOpenApp = openApp)
+                }
+            }
+        )
     }
 }

@@ -1,0 +1,88 @@
+package com.gyanendrokh.alauncher.ui.screen
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gyanendrokh.alauncher.R
+import com.gyanendrokh.alauncher.data.AppRepository
+import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.ui.component.AppActions
+import com.gyanendrokh.alauncher.ui.page.AppsPage
+import com.gyanendrokh.alauncher.ui.page.HomePage
+import com.gyanendrokh.alauncher.util.openAppStore
+import com.gyanendrokh.alauncher.util.uninstall
+import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
+import kotlinx.coroutines.launch
+
+@Composable
+fun MainScreen(
+    viewModel: AppsViewModel,
+    pagerState: PagerState,
+    onOpenApp: (AppEntity) -> Unit,
+    onSettingsClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val home by viewModel.homeState.collectAsStateWithLifecycle()
+    val drawer by viewModel.drawerState.collectAsStateWithLifecycle()
+    val drawerQuery by viewModel.drawerQuery.collectAsStateWithLifecycle()
+    val dock by viewModel.dock.collectAsStateWithLifecycle()
+
+    val actions = remember(context, viewModel, onOpenApp, dock) {
+        AppActions(
+            open = onOpenApp,
+            openInfo = { viewModel.openAppInfo(it) },
+            hide = { viewModel.setHidden(it, hidden = true) },
+            uninstall = { context.uninstall(it) },
+            setInDock = viewModel::setInDock,
+            isInDock = { app -> dock.any { it.key == app.key } },
+            isDockFull = { dock.size >= AppRepository.DOCK_SIZE }
+        )
+    }
+
+    // The handler that is enabled last wins, so these are sorted by increasing priority.
+    BackHandler(enabled = pagerState.currentPage != 0) {
+        scope.launch { pagerState.animateScrollToPage(0) }
+    }
+    BackHandler(enabled = pagerState.currentPage != 0 && drawerQuery.isNotEmpty()) {
+        viewModel.setDrawerQuery("")
+    }
+    BackHandler(enabled = pagerState.currentPage == 0 && home.query.isNotEmpty()) {
+        viewModel.removeLastLetter()
+    }
+
+    HorizontalPager(state = pagerState) { page ->
+        if (page == 0) {
+            HomePage(
+                state = home,
+                dock = dock,
+                actions = actions,
+                onScribble = viewModel::onScribble,
+                onClearQuery = viewModel::clearHomeQuery,
+                onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } }
+            )
+        } else {
+            AppsPage(
+                state = drawer,
+                query = drawerQuery,
+                onQueryChange = viewModel::setDrawerQuery,
+                isActive = pagerState.settledPage == page,
+                actions = actions,
+                onStoreClick = {
+                    if (!context.openAppStore()) {
+                        Toast.makeText(context, R.string.no_app_store, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onSettingsClick = onSettingsClick
+            )
+        }
+    }
+}

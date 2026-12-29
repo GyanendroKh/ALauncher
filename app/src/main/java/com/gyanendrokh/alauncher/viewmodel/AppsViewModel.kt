@@ -1,130 +1,173 @@
 package com.gyanendrokh.alauncher.viewmodel
 
 import android.app.Application
-import android.content.Context
-import android.content.SharedPreferences
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.gyanendrokh.alauncher.LauncherApplication
+import com.gyanendrokh.alauncher.data.AppRepository
+import com.gyanendrokh.alauncher.data.MatchQuality
+import com.gyanendrokh.alauncher.data.search
+import com.gyanendrokh.alauncher.data.sortedByUsage
 import com.gyanendrokh.alauncher.model.AppEntity
-import com.gyanendrokh.alauncher.util.queryAllPackages
-import kotlinx.coroutines.Dispatchers
+import com.gyanendrokh.alauncher.recognition.LetterRecognizer
+import com.gyanendrokh.alauncher.recognition.chooseLetter
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+
+data class HomeState(
+    val isLoading: Boolean = true,
+    /** The letters drawn so far. */
+    val query: String = "",
+    /** The apps matching [query], or the most used ones outside of the dock when it is empty. */
+    val apps: List<AppEntity> = emptyList(),
+    val showHint: Boolean = false
+)
+
+data class DrawerState(
+    val isLoading: Boolean = true,
+    val query: String = "",
+    val apps: List<AppEntity> = emptyList()
+)
 
 class AppsViewModel(application: Application) : AndroidViewModel(application) {
 
-    companion object {
-        private const val SHARED_PREF_NAME = "APPS"
-        private const val SHARED_PREF_HIDDEN_APPS = "HIDDEN_APPS"
-        const val FEATURED_APP_COUNT = 7
-    }
+    private val repository = (application as LauncherApplication).appRepository
+    private val preferences = (application as LauncherApplication).preferences
+    private val recognizer = LetterRecognizer(application)
 
-    private val sharedPreferences: SharedPreferences = application.getSharedPreferences(
-        SHARED_PREF_NAME,
-        Context.MODE_PRIVATE
-    )
+    // Only updated while the home screen is out of sight. The apps would otherwise change places
+    // right when one of them is tapped.
+    private val usage = MutableStateFlow(preferences.usage)
+    private val homeQuery = MutableStateFlow("")
 
-    private val _apps = MutableStateFlow<List<AppEntity>>(listOf())
-    val apps: StateFlow<List<AppEntity>> = _apps
+    private val _drawerQuery = MutableStateFlow("")
+    val drawerQuery: StateFlow<String> = _drawerQuery.asStateFlow()
 
-    private val _hiddenApps = MutableStateFlow<Set<String>>(setOf())
-    val hiddenApps: StateFlow<Set<String>> = _hiddenApps
+    private val _resetEvents =
+        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    private val _filteredApps = MutableStateFlow<List<AppEntity>>(listOf())
-    val filteredApps: StateFlow<List<AppEntity>> = _filteredApps
+    /** Asks the UI to go back to the home screen. */
+    val resetEvents: SharedFlow<Unit> = _resetEvents.asSharedFlow()
 
-    private val _featuredApps = mutableStateOf<List<AppEntity>>(listOf())
-    val featuredApps: State<List<AppEntity>> = _featuredApps
+    /** Every installed app, including the hidden ones. */
+    val apps: StateFlow<List<AppEntity>> = repository.apps.filterNotNull().state(emptyList())
+
+    val hiddenPackages: StateFlow<Set<String>> = preferences.hiddenPackages
+
+    private val visibleApps: StateFlow<List<AppEntity>?> =
+        combine(repository.apps, preferences.hiddenPackages) { apps, hidden ->
+            apps?.filter { it.packageName !in hidden }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val dock: StateFlow<List<AppEntity>> = combine(
+        repository.apps.filterNotNull(), preferences.dock
+    ) { apps, keys -> dockApps(apps, keys) }.state(emptyList())
+
+    val homeState: StateFlow<HomeState> = combine(
+        visibleApps, dock, usage, homeQuery, preferences.scribbleLearned
+    ) { apps, dock, usage, query, scribbleLearned ->
+        if (apps == null) return@combine HomeState()
+
+        val byUsage = apps.sortedByUsage(usage, System.currentTimeMillis())
+        HomeState(
+            isLoading = false,
+            query = query,
+            apps = if (query.isEmpty()) byUsage - dock.toSet() else byUsage.scribbleSearch(query),
+            showHint = !scribbleLearned
+        )
+    }.state(HomeState())
+
+    val drawerState: StateFlow<DrawerState> = combine(visibleApps, drawerQuery) { apps, query ->
+        if (apps == null) return@combine DrawerState()
+
+        DrawerState(
+            isLoading = false,
+            query = query,
+            apps = if (query.isBlank()) apps else apps.search(query)
+        )
+    }.state(DrawerState())
 
     init {
-        val hApps = sharedPreferences.getString(SHARED_PREF_HIDDEN_APPS, "")?.split(";")
+        viewModelScope.launch { recognizer.prepare() }
+    }
 
-        if (hApps != null) {
-            _hiddenApps.value = HashSet<String>().apply {
-                addAll(hApps)
-            }
-        }
+    /** Call when the launcher is left, or when the home button is pressed while it is open. */
+    fun reset() {
+        usage.value = preferences.usage
+        homeQuery.value = ""
+        _drawerQuery.value = ""
+        _resetEvents.tryEmit(Unit)
+    }
 
+    fun refresh() = repository.refresh()
+
+    fun onScribble(strokes: List<List<Offset>>) {
         viewModelScope.launch {
-            apps.collect {
-                _filteredApps.value = it.filter { a ->
-                    !hiddenApps.value.contains(a.packageName)
-                }
+            val probabilities = recognizer.recognize(strokes) ?: return@launch
+            val apps = visibleApps.value ?: return@launch
+            val query = homeQuery.value
+
+            homeQuery.value = query + chooseLetter(probabilities, query) {
+                apps.scribbleSearch(it).isNotEmpty()
             }
-        }
-
-        viewModelScope.launch {
-            hiddenApps.collect {
-                _filteredApps.value = apps.value.filter { a ->
-                    !it.contains(a.packageName)
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            filteredApps.collect { f ->
-                if (f.isEmpty()) {
-                    return@collect
-                }
-
-                val idxs = ArrayList<Int>()
-                var count = 0
-
-                while (true) {
-                    val idx = (Math.random() * f.size).toInt()
-
-                    if (!idxs.contains(idx) && hApps?.contains(f[idx].packageName) != true) {
-                        idxs.add(idx)
-                        count++
-                    }
-
-                    if (count == FEATURED_APP_COUNT) break
-                }
-
-                _featuredApps.value = idxs.map { f[it] }
-            }
-        }
-
-        viewModelScope.launch {
-            updateApps()
+            preferences.setScribbleLearned()
         }
     }
 
-    fun addHidden(apps: List<String>) {
-        _hiddenApps.value = HashSet<String>().apply {
-            addAll(hiddenApps.value)
-            addAll(apps)
-        }
-
-        sharedPreferences
-            .edit()
-            .putString(SHARED_PREF_HIDDEN_APPS, hiddenApps.value.joinToString(";"))
-            .apply()
+    fun removeLastLetter() {
+        homeQuery.value = homeQuery.value.dropLast(1)
     }
 
-    fun removeHidden(apps: List<String>) {
-        _hiddenApps.value = HashSet<String>().apply {
-            addAll(hiddenApps.value)
-            removeAll(apps.toSet())
-        }
-
-        sharedPreferences
-            .edit()
-            .putString(SHARED_PREF_HIDDEN_APPS, hiddenApps.value.joinToString(";"))
-            .apply()
+    fun clearHomeQuery() {
+        homeQuery.value = ""
     }
 
-    suspend fun updateApps() {
-        withContext(Dispatchers.IO) {
-            _apps.value = queryAllPackages(context = getApplication())
-                .toSet()
-                .sortedBy {
-                    it.label.lowercase()
-                }
-        }
+    fun setDrawerQuery(query: String) {
+        _drawerQuery.value = query
     }
+
+    /** Returns false when the app can't be opened. */
+    fun launchApp(app: AppEntity): Boolean {
+        val launched = repository.launch(app)
+        if (launched) preferences.recordLaunch(app.key)
+        return launched
+    }
+
+    fun openAppInfo(app: AppEntity): Boolean = repository.openAppInfo(app)
+
+    fun setHidden(app: AppEntity, hidden: Boolean) = preferences.setHidden(app.packageName, hidden)
+
+    fun setInDock(app: AppEntity, inDock: Boolean) {
+        val apps = repository.apps.value ?: return
+        val keys = dockApps(apps, preferences.dock.value).map { it.key }
+
+        preferences.setDock(
+            if (inDock) (keys + app.key).distinct().take(AppRepository.DOCK_SIZE) else keys - app.key
+        )
+    }
+
+    override fun onCleared() {
+        recognizer.close()
+    }
+
+    private fun dockApps(apps: List<AppEntity>, keys: List<String>?): List<AppEntity> =
+        keys?.mapNotNull { key -> apps.find { it.key == key } } ?: repository.defaultDock(apps)
+
+    // A drawn letter is an initial. Matching it anywhere in a label would find almost every app.
+    private fun List<AppEntity>.scribbleSearch(query: String) = search(query, MatchQuality.Initials)
+
+    private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 }

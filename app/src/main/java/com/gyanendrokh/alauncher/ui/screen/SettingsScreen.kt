@@ -1,0 +1,161 @@
+package com.gyanendrokh.alauncher.ui.screen
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gyanendrokh.alauncher.R
+import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.ui.component.AppIcon
+import com.gyanendrokh.alauncher.util.defaultLauncherIntent
+import com.gyanendrokh.alauncher.util.isDefaultLauncher
+import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
+
+@Composable
+fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
+    val context = LocalContext.current
+
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val hiddenPackages by viewModel.hiddenPackages.collectAsStateWithLifecycle()
+
+    var isDefaultLauncher by remember { mutableStateOf(context.isDefaultLauncher()) }
+    LifecycleResumeEffect(context) {
+        isDefaultLauncher = context.isDefaultLauncher()
+        onPauseOrDispose {}
+    }
+    // The system only shows the role request when it is started for a result.
+    val defaultLauncherRequest = rememberLauncherForActivityResult(StartActivityForResult()) {}
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = WindowInsets.safeDrawing.asPaddingValues()
+    ) {
+        item(contentType = "title") {
+            Text(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .semantics { heading() },
+                text = stringResource(R.string.settings),
+                style = MaterialTheme.typography.headlineLarge
+            )
+        }
+
+        if (!isDefaultLauncher) {
+            item(contentType = "action") {
+                TitleAndSummary(
+                    modifier = Modifier.clickable {
+                        defaultLauncherRequest.launch(context.defaultLauncherIntent())
+                    },
+                    title = stringResource(R.string.set_default_launcher),
+                    summary = stringResource(R.string.set_default_launcher_summary)
+                )
+            }
+        }
+
+        item(contentType = "section") {
+            TitleAndSummary(
+                modifier = Modifier.semantics { heading() },
+                title = stringResource(R.string.hidden_apps),
+                summary = stringResource(R.string.hidden_apps_summary)
+            )
+        }
+
+        items(items = apps, key = { it.key }, contentType = { "app" }) { app ->
+            HiddenAppItem(
+                app = app,
+                isHidden = app.packageName in hiddenPackages,
+                onHiddenChange = { viewModel.setHidden(app, it) },
+                onOpen = { onOpenApp(app) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TitleAndSummary(title: String, summary: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalContentColor.current.copy(alpha = 0.7f)
+        )
+    }
+}
+
+@Composable
+private fun HiddenAppItem(
+    app: AppEntity,
+    isHidden: Boolean,
+    onHiddenChange: (Boolean) -> Unit,
+    onOpen: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .combinedClickable(
+                role = Role.Checkbox,
+                onClick = { onHiddenChange(!isHidden) },
+                onLongClick = onOpen
+            )
+            .semantics { toggleableState = ToggleableState(isHidden) }
+            .fillMaxWidth()
+            .padding(vertical = 15.dp, horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIcon(app)
+
+        Text(
+            modifier = Modifier.weight(1f),
+            text = app.label,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        // The whole row is the click target.
+        Checkbox(checked = isHidden, onCheckedChange = null)
+    }
+}

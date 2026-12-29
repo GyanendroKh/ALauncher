@@ -1,261 +1,203 @@
 package com.gyanendrokh.alauncher.ui.page
 
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.theme.LauncherTheme
+import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppItem
 import com.gyanendrokh.alauncher.ui.component.BottomBar
 import com.gyanendrokh.alauncher.ui.component.ClockWidget
-import com.gyanendrokh.alauncher.util.createBitmap
-import com.gyanendrokh.alauncher.util.getDateTime
-import com.gyanendrokh.alauncher.util.openApp
-import com.gyanendrokh.alauncher.util.openAppSettings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlin.concurrent.fixedRateTimer
+import com.gyanendrokh.alauncher.ui.component.ScribblePad
+import com.gyanendrokh.alauncher.viewmodel.HomeState
 
-const val offset = (50 + 20).toFloat()
+private const val MAX_HOME_APPS = 7
+private val AppItemHeight = 75.dp
+private val ShortWindowHeight = 480.dp
+
+// Covers the app icons. Swipes that start there open the app drawer instead of drawing.
+private val SwipeStripWidth = 70.dp
 
 @Composable
 fun HomePage(
-    modifier: Modifier = Modifier,
-    apps: List<AppEntity>,
-    bottomApps: List<AppEntity>,
-    onAppDrawerClick: () -> Unit = {}
+    state: HomeState,
+    dock: List<AppEntity>,
+    actions: AppActions,
+    onScribble: (strokes: List<List<Offset>>) -> Unit,
+    onClearQuery: () -> Unit,
+    onAppDrawerClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val dateTime = remember { mutableStateOf(getDateTime()) }
-
-    DisposableEffect(Unit) {
-        val fixedRateTimer = fixedRateTimer("timer", initialDelay = 0, period = 500) {
-            dateTime.value = getDateTime()
-        }
-
-        onDispose {
-            fixedRateTimer.cancel()
-        }
-    }
+    // In landscape on a phone, the clock moves next to the apps to leave enough room for drawing.
+    val isShort = LocalWindowInfo.current.containerDpSize.height < ShortWindowHeight
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(vertical = 20.dp)
-            .windowInsetsPadding(WindowInsets.navigationBars),
-        verticalArrangement = Arrangement.SpaceBetween
+            .safeDrawingPadding()
+            .padding(vertical = if (isShort) 8.dp else 20.dp)
     ) {
-        ClockWidget(
-            dateTime = dateTime.value,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Box(
-            modifier = Modifier
-                .padding(vertical = 20.dp)
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            GestureHandler(xOffset = -offset.dp, disable = apps.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .offset(x = offset.dp),
-                    verticalArrangement = if (apps.isNotEmpty()) Arrangement.SpaceAround else Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (apps.isEmpty()) {
-                        CircularProgressIndicator()
-                    } else {
-                        apps.forEach { app ->
-                            AppItem(
-                                modifier = Modifier,
-                                app = app,
-                                onPress = {
-                                    openApp(context = context, packageName = app.packageName)
-                                },
-                                onLongPress = {
-                                    openAppSettings(
-                                        context = context,
-                                        packageName = app.packageName
-                                    )
-                                }
-                            )
-                        }
-                    }
+        if (isShort) {
+            Row(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ClockWidget()
+                    QueryBar(state = state, onClear = onClearQuery)
                 }
+
+                AppsPad(
+                    state = state,
+                    actions = actions,
+                    onScribble = onScribble,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
             }
+        } else {
+            ClockWidget()
+
+            QueryBar(state = state, onClear = onClearQuery)
+
+            AppsPad(
+                state = state,
+                actions = actions,
+                onScribble = onScribble,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
         }
 
         BottomBar(
-            modifier = Modifier.fillMaxWidth(),
-            apps = bottomApps,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (isShort) 8.dp else 20.dp),
+            apps = dock,
+            actions = actions,
             onAppDrawerClick = onAppDrawerClick
         )
     }
 }
 
+/** The apps, which can be drawn on. */
 @Composable
-fun GestureHandler(
-    modifier: Modifier = Modifier,
-    xOffset: Dp = 0.dp,
-    disable: Boolean = false,
-    content: @Composable BoxScope.() -> Unit
+private fun AppsPad(
+    state: HomeState,
+    actions: AppActions,
+    onScribble: (strokes: List<List<Offset>>) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val handler = remember { Handler(Looper.getMainLooper()) }
-    var paths by remember { mutableStateOf<List<Path>>(ArrayList()) }
-    var path by remember { mutableStateOf(Path()) }
-    var boardSize by remember { mutableStateOf(IntSize(0, 0)) }
-    var x by remember { mutableFloatStateOf(0f) }
-    var y by remember { mutableFloatStateOf(0f) }
+    ScribblePad(
+        modifier = modifier,
+        onScribble = onScribble,
+        enabled = !state.isLoading,
+        endInset = SwipeStripWidth
+    ) {
+        when {
+            state.isLoading -> CircularProgressIndicator()
+            state.apps.isEmpty() -> Text(
+                text = stringResource(R.string.no_apps_found),
+                style = MaterialTheme.typography.titleLarge
+            )
 
-    val cleanUpRunnable = remember {
-        Runnable {
-            coroutineScope.launch(Dispatchers.Default) {
-                createBitmap(
-                    paths.map { it.asAndroidPath() },
-                    width = boardSize.width,
-                    height = boardSize.height,
-                    brushSize = 21f,
-                    scaledWidth = 28,
-                    scaledHeight = 28
-                )
+            else -> BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // The list doesn't scroll, only show what fits.
+                val count = (maxHeight / AppItemHeight).toInt().coerceIn(1, MAX_HOME_APPS)
 
-                paths = ArrayList()
-                path = Path()
-            }
-        }
-    }
-
-    val startCleanUp = {
-        handler.removeCallbacks(cleanUpRunnable)
-        handler.postDelayed(cleanUpRunnable, 1200)
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            handler.removeCallbacks(cleanUpRunnable)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .offset(x = xOffset)
-            .onGloballyPositioned {
-                boardSize = it.size
-            }
-            .pointerInput(disable) {
-                if (!disable) {
-                    detectDragGestures(
-                        onDragStart = {
-                            handler.removeCallbacks(cleanUpRunnable)
-                            val dx = it.x + xOffset.toPx()
-
-                            path = Path().apply {
-                                reset()
-                                moveTo(dx, it.y)
-                            }
-                            x = dx
-                            y = it.y
-                        },
-                        onDragEnd = {
-                            paths = ArrayList<Path>().apply {
-                                addAll(paths)
-                                add(Path().apply {
-                                    addPath(path)
-                                    lineTo(x, y)
-                                })
-                            }
-
-                            path = Path()
-                            x = 0f
-                            y = 0f
-
-                            startCleanUp()
-                        }
-                    ) { _, it ->
-                        path = Path().apply {
-                            addPath(path)
-                            lineTo(x, y)
-                        }
-
-                        x += it.x
-                        y += it.y
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = if (state.query.isEmpty()) {
+                        Arrangement.SpaceAround
+                    } else {
+                        Arrangement.Top
+                    }
+                ) {
+                    state.apps.take(count).forEach { app ->
+                        key(app.key) { AppItem(app = app, actions = actions) }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Shows the letters drawn so far, or how to draw them. Always takes up the same space. */
+@Composable
+private fun QueryBar(state: HomeState, onClear: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .padding(start = 20.dp, end = 18.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        content()
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .offset(x = -xOffset),
-        ) {
-            val style = Stroke(
-                width = 21f,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
+        if (state.query.isNotEmpty()) {
+            Text(
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                text = state.query,
+                style = MaterialTheme.typography.headlineLarge
             )
-
-            clipRect(
-                top = 0f,
-                left = 0f - xOffset.toPx(),
-                right = boardSize.width.toFloat() - xOffset.toPx(),
-                bottom = boardSize.height.toFloat()
-            ) {
-                paths.forEach {
-                    drawPath(
-                        path = it,
-                        style = style,
-                        color = Color.White,
-                    )
-                }
-
-                drawPath(
-                    path = path,
-                    style = style,
-                    color = Color.White,
+            IconButton(onClick = onClear) {
+                Icon(
+                    imageVector = Icons.Default.Clear,
+                    contentDescription = stringResource(R.string.clear)
                 )
             }
+        } else if (state.showHint && !state.isLoading) {
+            Text(
+                text = stringResource(R.string.scribble_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalContentColor.current.copy(alpha = 0.7f)
+            )
         }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF303030)
+@Composable
+private fun HomePagePreview() {
+    val apps = listOf("Camera", "Calendar", "Contacts", "Clock").map {
+        AppEntity(label = it, packageName = it, activityName = it)
+    }
+
+    LauncherTheme {
+        HomePage(
+            state = HomeState(isLoading = false, query = "C", apps = apps),
+            dock = apps,
+            actions = AppActions(),
+            onScribble = {},
+            onClearQuery = {},
+            onAppDrawerClick = {}
+        )
     }
 }

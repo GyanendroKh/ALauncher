@@ -1,0 +1,67 @@
+package com.gyanendrokh.alauncher.util
+
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.UserHandle
+import android.os.UserManager
+import android.provider.Settings
+import androidx.core.content.getSystemService
+import com.gyanendrokh.alauncher.model.AppEntity
+
+fun Context.tryStartActivity(intent: Intent): Boolean = try {
+    startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}
+
+fun Context.openAppStore(): Boolean = tryStartActivity(
+    packageManager.getLaunchIntentForPackage("com.android.vending")
+        ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MARKET)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+)
+
+/** Asks the user to confirm. */
+fun Context.uninstall(app: AppEntity): Boolean {
+    val user: UserHandle? =
+        getSystemService<UserManager>()?.getUserForSerialNumber(app.userSerial)
+
+    return tryStartActivity(
+        Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null))
+            .putExtra(Intent.EXTRA_USER, user)
+    )
+}
+
+fun Context.isDefaultLauncher(): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        homeRoleManager?.let { return it.isRoleHeld(RoleManager.ROLE_HOME) }
+    }
+
+    // Only reliable before Android 11, which hides other launchers from this app.
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val info = packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+
+    return info?.activityInfo?.packageName == packageName
+}
+
+/** Lets the user choose the default launcher. Must be started for a result. */
+fun Context.defaultLauncherIntent(): Intent {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        homeRoleManager?.let { return it.createRequestRoleIntent(RoleManager.ROLE_HOME) }
+    }
+
+    return Intent(Settings.ACTION_HOME_SETTINGS)
+}
+
+/** Null when the device doesn't support choosing the launcher through a role. */
+private val Context.homeRoleManager: RoleManager?
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        getSystemService<RoleManager>()?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
+    } else {
+        null
+    }

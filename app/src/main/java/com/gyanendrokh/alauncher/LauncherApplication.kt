@@ -2,10 +2,22 @@ package com.gyanendrokh.alauncher
 
 import android.app.Application
 import android.util.Log
+import com.gyanendrokh.alauncher.data.AppRepository
+import com.gyanendrokh.alauncher.data.IconLoader
+import com.gyanendrokh.alauncher.data.LauncherPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.util.Date
 
 class LauncherApplication : Application() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val preferences by lazy { LauncherPreferences(this) }
+    val appRepository by lazy { AppRepository(this, scope) }
+    val iconLoader by lazy { IconLoader(this, appRepository) }
 
     override fun onCreate() {
         super.onCreate()

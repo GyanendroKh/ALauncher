@@ -1,116 +1,116 @@
 package com.gyanendrokh.alauncher.ui.page
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gyanendrokh.alauncher.R
-import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppItem
-import com.gyanendrokh.alauncher.util.openApp
-import com.gyanendrokh.alauncher.util.openAppSettings
-import kotlinx.coroutines.launch
+import com.gyanendrokh.alauncher.viewmodel.DrawerState
 
+/** @param isActive whether this is the page the user is looking at */
 @Composable
 fun AppsPage(
-    modifier: Modifier = Modifier,
-    apps: List<AppEntity>,
-    onSettingsClick: () -> Unit
+    state: DrawerState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    isActive: Boolean,
+    actions: AppActions,
+    onStoreClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
 
-    val scope = rememberCoroutineScope()
-    val scrollState = rememberLazyListState()
-
-    DisposableEffect(Unit) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                scope.launch {
-                    scrollState.scrollToItem(0, 0)
-                }
-            }
-        }
-
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            focusManager.clearFocus()
+            listState.scrollToItem(0)
         }
     }
 
+    // The best match comes first.
+    LaunchedEffect(state.query) { listState.scrollToItem(0) }
+
     Column(
         modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
             .padding(top = 20.dp)
     ) {
-        Header(
-            onSettingsClick = onSettingsClick,
-            onStoreClick = {
-                Toast.makeText(context, "Opening Play Store", Toast.LENGTH_SHORT).show()
-            }
+        Header(onStoreClick = onStoreClick, onSettingsClick = onSettingsClick)
+
+        SearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            onSearch = { state.apps.firstOrNull()?.let(actions.open) }
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .align(Alignment.CenterHorizontally)
-        ) {
-            if (apps.isEmpty()) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            } else {
-                LazyColumn(
-                    state = scrollState
-                ) {
-                    items(apps) { app ->
-                        AppItem(
-                            app = app,
-                            onPress = {
-                                openApp(context = context, it.packageName)
-                            },
-                            onLongPress = {
-                                openAppSettings(context = context, it.packageName)
-                            }
-                        )
-                    }
-
-                    item {
-                        Box(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars))
-                    }
+        if (state.isLoading || state.apps.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.isLoading) {
+                    CircularProgressIndicator()
+                } else {
+                    Text(
+                        text = stringResource(R.string.no_apps_found),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                    .asPaddingValues()
+            ) {
+                items(items = state.apps, key = { it.key }, contentType = { "app" }) { app ->
+                    AppItem(app = app, actions = actions, modifier = Modifier.animateItem())
                 }
             }
         }
@@ -118,64 +118,69 @@ fun AppsPage(
 }
 
 @Composable
-fun Header(
-    modifier: Modifier = Modifier,
-    onStoreClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {}
-) {
-    Column(
-        modifier = modifier
+private fun Header(onStoreClick: () -> Unit, onSettingsClick: () -> Unit) {
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Apps",
-                fontSize = 35.sp,
-                color = Color.White
+        Text(
+            modifier = Modifier.weight(1f),
+            text = stringResource(R.string.apps),
+            style = MaterialTheme.typography.headlineLarge
+        )
+
+        IconButton(onClick = onStoreClick) {
+            Icon(
+                modifier = Modifier.size(28.dp),
+                painter = painterResource(R.drawable.ic_icons8_google_play),
+                contentDescription = stringResource(R.string.open_app_store)
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End)
-        ) {
-            IconButton(
-                onClick = onStoreClick
-            ) {
-                Icon(
-                    modifier = Modifier
-                        .size(height = 28.dp, width = 28.dp),
-                    painter = painterResource(id = R.drawable.ic_icons8_google_play),
-                    contentDescription = "Play Store",
-                    tint = Color.White
-                )
-            }
-
-            IconButton(
-                onClick = onSettingsClick
-            ) {
-                Icon(
-                    modifier = Modifier
-                        .size(height = 28.dp, width = 28.dp),
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings",
-                    tint = Color.White
-                )
-            }
+        IconButton(onClick = onSettingsClick) {
+            Icon(
+                modifier = Modifier.size(28.dp),
+                imageVector = Icons.Default.Settings,
+                contentDescription = stringResource(R.string.settings)
+            )
         }
-
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 0.7.dp,
-            color = Color.White
-        )
     }
+}
+
+@Composable
+private fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit
+) {
+    OutlinedTextField(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(R.string.search_apps)) },
+        leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Clear,
+                        contentDescription = stringResource(R.string.clear)
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Words,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Go
+        ),
+        keyboardActions = KeyboardActions(onGo = { onSearch() })
+    )
 }
