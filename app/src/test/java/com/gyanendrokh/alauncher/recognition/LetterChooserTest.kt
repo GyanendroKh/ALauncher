@@ -1,0 +1,29 @@
+package com.gyanendrokh.alauncher.recognition
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LetterChooserTest {
+
+    private fun probabilities(vararg values: Pair<Char, Float>) =
+        FloatArray(26).also { array -> values.forEach { (letter, p) -> array[letter - 'A'] = p } }
+
+    @Test
+    fun `prefers the most likely letter`() {
+        assertEquals('I', chooseLetter(probabilities('I' to .6f, 'L' to .4f), "") { true })
+    }
+
+    @Test
+    fun `falls back to a similar letter that has matches`() {
+        val letter = chooseLetter(probabilities('I' to .6f, 'L' to .4f), "C") { it == "CL" }
+
+        assertEquals('L', letter)
+    }
+
+    @Test
+    fun `ignores letters that are unlikely`() {
+        val letter = chooseLetter(probabilities('I' to .99f, 'L' to .01f), "") { it == "L" }
+
+        assertEquals('I', letter)
+    }
+}
