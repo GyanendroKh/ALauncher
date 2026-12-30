@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.gyanendrokh.alauncher.data.AppSection
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sign
 
@@ -141,16 +144,16 @@ fun FastScroller(
                     awaitEachGesture {
                         try {
                             val down = awaitFirstDown()
-                            down.consume()
-                            select(down.position.y)
+                            if (!awaitScrollStart(down)) return@awaitEachGesture
 
-                            while (true) {
-                                val change = awaitPointerEvent().changes.find { it.id == down.id }
-                                if (change == null || change.isConsumed || !change.pressed) break
-
+                            var change = currentEvent.changes.find { it.id == down.id }
+                            while (change != null && !change.isConsumed) {
                                 // The pager behind this must not take over.
                                 change.consume()
                                 select(change.position.y)
+
+                                if (!change.pressed) break
+                                change = awaitPointerEvent().changes.find { it.id == down.id }
                             }
                         } finally {
                             selected = null
@@ -177,6 +180,29 @@ fun FastScroller(
         }
     }
 }
+
+/**
+ * Waits until the finger moves up or down, is lifted, or rests. Returns false when it moves sideways
+ * instead: the letters are at the edge of the screen, where the gesture to go back starts.
+ */
+private suspend fun AwaitPointerEventScope.awaitScrollStart(down: PointerInputChange): Boolean =
+    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        var isScroll: Boolean? = null
+
+        while (isScroll == null) {
+            val change = awaitPointerEvent().changes.find { it.id == down.id }
+            val (x, y) = (change ?: down).position - down.position
+
+            isScroll = when {
+                // Also consumed when the system has recognized its gesture first.
+                change == null || change.isConsumed -> false
+                !change.pressed -> true
+                hypot(x, y) > viewConfiguration.touchSlop -> abs(y) > abs(x)
+                else -> null
+            }
+        }
+        isScroll
+    } ?: true
 
 /** Gets darker towards the edge of the screen. */
 private fun DrawScope.drawScrim(alpha: Float) {
