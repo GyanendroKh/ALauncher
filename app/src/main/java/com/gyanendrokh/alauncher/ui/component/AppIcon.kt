@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.unit.Dp
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.data.IconLoader
 import com.gyanendrokh.alauncher.model.AppEntity
@@ -17,13 +19,19 @@ import com.gyanendrokh.alauncher.model.AppEntity
 val LocalIconLoader = staticCompositionLocalOf<IconLoader?> { null }
 
 @Composable
-fun AppIcon(app: AppEntity, modifier: Modifier = Modifier, contentDescription: String? = null) {
+fun AppIcon(
+    app: AppEntity,
+    modifier: Modifier = Modifier,
+    size: Dp = dimensionResource(R.dimen.app_icon_size),
+    contentDescription: String? = null
+) {
     val loader = LocalIconLoader.current
-    val icon by produceState(initialValue = loader?.cached(app), app, loader) {
-        value = loader?.load(app)
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val icon by produceState(initialValue = loader?.cached(app, sizePx), app, sizePx, loader) {
+        value = loader?.load(app, sizePx)
     }
 
-    val sizeModifier = modifier.size(dimensionResource(R.dimen.app_icon_size))
+    val sizeModifier = modifier.size(size)
 
     when (val bitmap = icon) {
         null -> Spacer(modifier = sizeModifier)

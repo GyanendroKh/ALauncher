@@ -47,12 +47,12 @@ fun BottomBar(
 
         IconButton(
             modifier = Modifier
-                .size(dimensionResource(R.dimen.app_icon_size))
+                .size(dimensionResource(R.dimen.dock_icon_size))
                 .border(width = 1.dp, color = LocalContentColor.current, shape = CircleShape),
             onClick = onAppDrawerClick
         ) {
             Icon(
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier.size(36.dp),
                 imageVector = Icons.AutoMirrored.Outlined.List,
                 contentDescription = stringResource(R.string.open_app_drawer)
             )
@@ -76,7 +76,11 @@ private fun DockItem(app: AppEntity, actions: AppActions) = key(app.key) {
             )
             .padding(2.dp)
     ) {
-        AppIcon(app, contentDescription = app.label)
+        AppIcon(
+            app = app,
+            size = dimensionResource(R.dimen.dock_icon_size),
+            contentDescription = app.label
+        )
         AppMenu(app, actions, expanded = showMenu, onDismiss = { showMenu = false })
     }
 }
