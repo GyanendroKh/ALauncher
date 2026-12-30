@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Launcher</string>
+    <string name="app_name">A Launcher</string>
 
     <!-- Home -->
     <string name="scribble_hint">Draw a letter to find an app</string>
