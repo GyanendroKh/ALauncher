@@ -3,6 +3,7 @@ package com.gyanendrokh.alauncher.ui.page
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -41,8 +43,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
+import com.gyanendrokh.alauncher.data.sections
 import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppItem
+import com.gyanendrokh.alauncher.ui.component.FastScroller
+import com.gyanendrokh.alauncher.ui.component.FastScrollerWidth
 import com.gyanendrokh.alauncher.viewmodel.DrawerState
 
 /** @param isActive whether this is the page the user is looking at */
@@ -103,14 +108,34 @@ fun AppsPage(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = listState,
-                contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-                    .asPaddingValues()
-            ) {
-                items(items = state.apps, key = { it.key }, contentType = { "app" }) { app ->
-                    AppItem(app = app, actions = actions, modifier = Modifier.animateItem())
+            val sections = remember(state.apps) { state.apps.sections() }
+            val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    // The items have some space at the end themselves.
+                    contentPadding = PaddingValues(
+                        end = FastScrollerWidth - 16.dp,
+                        bottom = bottomInset.asPaddingValues().calculateBottomPadding()
+                    )
+                ) {
+                    items(items = state.apps, key = { it.key }, contentType = { "app" }) { app ->
+                        AppItem(app = app, actions = actions, modifier = Modifier.animateItem())
+                    }
+                }
+
+                // Search results are sorted by how well they match.
+                if (state.query.isBlank()) {
+                    FastScroller(
+                        sections = sections,
+                        onSelect = { listState.requestScrollToItem(it.index) },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .windowInsetsPadding(bottomInset)
+                            .padding(vertical = 8.dp)
+                    )
                 }
             }
         }

@@ -43,7 +43,7 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
     private val iconVersions = ConcurrentHashMap<String, Int>()
     private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
 
-    /** Sorted by label. Null until the first query has finished. */
+    /** [sortedByLabel]. Null until the first query has finished. */
     private val _apps = MutableStateFlow<List<AppEntity>?>(null)
     val apps: StateFlow<List<AppEntity>?> = _apps.asStateFlow()
 
@@ -200,7 +200,7 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
             .filter { it.packageName != context.packageName }
             // Some packages have several launcher activities that look the same to the user.
             .distinctBy { Triple(it.packageName, it.label, it.userSerial) }
-            .sortedBy { it.label.lowercase() }
+            .sortedByLabel()
     }
 
     private fun changed(vararg packageNames: String) {
