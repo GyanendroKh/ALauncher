@@ -14,6 +14,7 @@ import com.gyanendrokh.alauncher.data.timeOfDay
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
 import com.gyanendrokh.alauncher.recognition.chooseLetter
+import com.gyanendrokh.alauncher.recognition.isBackspace
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -122,15 +123,23 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         repository.refresh()
     }
 
+    /** Adds the drawn letter to the query. A horizontal line removes the last one instead. */
     fun onScribble(strokes: List<List<Offset>>) {
+        if (isBackspace(strokes)) {
+            removeLastLetter()
+            return
+        }
+
         viewModelScope.launch {
             val probabilities = recognizer.recognize(strokes) ?: return@launch
             val apps = visibleApps.value ?: return@launch
             val query = homeQuery.value
 
-            homeQuery.value = query + chooseLetter(probabilities, query) {
+            val letter = chooseLetter(probabilities, query) {
                 apps.scribbleSearch(it).isNotEmpty()
-            }
+            } ?: return@launch
+
+            homeQuery.value = query + letter
             preferences.setScribbleLearned()
         }
     }

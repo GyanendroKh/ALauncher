@@ -45,8 +45,8 @@ fun recognizeDottedLetter(strokes: List<List<Offset>>): FloatArray? {
     val isJ = bend > height * MIN_HOOK_SIZE
 
     return FloatArray(26).also {
-        it['I' - 'A'] = if (isJ) 0.2f else 0.8f
-        it['J' - 'A'] = if (isJ) 0.8f else 0.2f
+        it['I' - 'A'] = if (isJ) 0.1f else 0.9f
+        it['J' - 'A'] = if (isJ) 0.9f else 0.1f
     }
 }
 
