@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
@@ -45,8 +46,11 @@ fun Navigation(viewModel: AppsViewModel) {
     // handle back before this does.
     BackHandler {}
 
-    LaunchedEffect(viewModel) {
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(viewModel, focusManager) {
         viewModel.resetEvents.collect {
+            // The pager would scroll back to the search field when the keyboard closes.
+            focusManager.clearFocus()
             while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
             pagerState.requestScrollToPage(0)
         }
