@@ -18,6 +18,7 @@ import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppExtras
 import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.ui.component.AppActions
+import com.gyanendrokh.alauncher.ui.component.AppDragState
 import com.gyanendrokh.alauncher.ui.component.ContactActions
 import com.gyanendrokh.alauncher.ui.page.AppsPage
 import com.gyanendrokh.alauncher.ui.page.HomePage
@@ -41,6 +42,7 @@ import kotlinx.coroutines.withContext
 fun MainScreen(
     viewModel: AppsViewModel,
     pagerState: PagerState,
+    drag: AppDragState,
     onOpenApp: (AppEntity) -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -54,7 +56,7 @@ fun MainScreen(
     val dock by viewModel.dock.collectAsStateWithLifecycle()
     val events by viewModel.calendarEvents.collectAsStateWithLifecycle()
 
-    val actions = remember(context, resources, viewModel, onOpenApp, dock) {
+    val actions = remember(context, resources, viewModel, pagerState, drag, onOpenApp, dock) {
         AppActions(
             open = onOpenApp,
             loadExtras = { app ->
@@ -76,7 +78,14 @@ fun MainScreen(
             uninstall = { context.uninstall(it) },
             setInDock = viewModel::setInDock,
             isInDock = { app -> dock.any { it.key == app.key } },
-            isDockFull = { dock.size >= AppRepository.DOCK_SIZE }
+            isDockFull = { dock.size >= AppRepository.DOCK_SIZE },
+            prepareDrag = { app, onStart ->
+                drag.prepare(app) {
+                    onStart()
+                    // This is where the dock is.
+                    scope.launch { pagerState.animateScrollToPage(0) }
+                }
+            }
         )
     }
 
@@ -127,7 +136,8 @@ fun MainScreen(
                 onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                 onTimeClick = { if (!context.openClock()) context.toast(resources.getString(R.string.no_clock)) },
                 onDateClick = { if (!context.openCalendar()) context.toast(resources.getString(R.string.no_calendar)) },
-                onEventClick = { if (!context.openEvent(it)) context.toast(resources.getString(R.string.no_calendar)) }
+                onEventClick = { if (!context.openEvent(it)) context.toast(resources.getString(R.string.no_calendar)) },
+                drag = drag
             )
         } else {
             AppsPage(

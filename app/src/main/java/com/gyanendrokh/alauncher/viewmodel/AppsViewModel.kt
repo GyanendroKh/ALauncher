@@ -12,6 +12,7 @@ import com.gyanendrokh.alauncher.data.bestMatches
 import com.gyanendrokh.alauncher.data.search
 import com.gyanendrokh.alauncher.data.sortedByUsage
 import com.gyanendrokh.alauncher.data.timeOfWeek
+import com.gyanendrokh.alauncher.data.withDropped
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppShortcut
 import com.gyanendrokh.alauncher.model.CalendarEvent
@@ -231,6 +232,13 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         preferences.setDock(
             if (inDock) (keys + app.key).distinct().take(AppRepository.DOCK_SIZE) else keys - app.key
         )
+    }
+
+    /** Adds, moves or replaces an app. See [withDropped] for the [position]. */
+    fun dropOnDock(app: AppEntity, position: Float) {
+        val dock = dockApps(repository.apps.value ?: return, preferences.dock.value)
+
+        preferences.setDock(dock.withDropped(app, position, AppRepository.DOCK_SIZE).map { it.key })
     }
 
     override fun onCleared() {

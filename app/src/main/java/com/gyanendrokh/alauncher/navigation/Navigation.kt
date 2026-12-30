@@ -2,7 +2,6 @@ package com.gyanendrokh.alauncher.navigation
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -22,6 +21,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.ui.component.AppDragHost
+import com.gyanendrokh.alauncher.ui.component.AppDragState
 import com.gyanendrokh.alauncher.ui.screen.MainScreen
 import com.gyanendrokh.alauncher.ui.screen.SettingsScreen
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
@@ -66,7 +67,10 @@ fun Navigation(viewModel: AppsViewModel) {
         }
     }
 
-    Box(
+    val drag = remember { AppDragState() }
+    AppDragHost(
+        state = drag,
+        onDrop = viewModel::dropOnDock,
         modifier = Modifier
             .fillMaxSize()
             .drawBehind {
@@ -89,6 +93,7 @@ fun Navigation(viewModel: AppsViewModel) {
                     MainScreen(
                         viewModel = viewModel,
                         pagerState = pagerState,
+                        drag = drag,
                         onOpenApp = openApp,
                         onSettingsClick = dropUnlessResumed { backStack.add(Settings) }
                     )

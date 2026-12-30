@@ -5,6 +5,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -25,6 +26,8 @@ import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
+import com.gyanendrokh.alauncher.ui.component.AppDragHost
+import com.gyanendrokh.alauncher.ui.component.AppDragState
 import com.gyanendrokh.alauncher.ui.component.ContactActions
 import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.viewmodel.HomeState
@@ -58,7 +61,8 @@ class HomePageTest {
         dock: List<AppEntity> = emptyList(),
         query: String = "",
         contacts: List<Contact> = emptyList(),
-        events: List<CalendarEvent> = emptyList()
+        events: List<CalendarEvent> = emptyList(),
+        drag: AppDragState = remember { AppDragState() }
     ) {
         LauncherTheme {
             HomePage(
@@ -75,7 +79,8 @@ class HomePageTest {
                     loadExtras = {
                         AppExtras(shortcuts = listOf(AppShortcut("tab", "New tab", icon = null)))
                     },
-                    openShortcut = { app, shortcut -> opened += "${app.label}: ${shortcut.label}" }
+                    openShortcut = { app, shortcut -> opened += "${app.label}: ${shortcut.label}" },
+                    prepareDrag = drag::prepare
                 ),
                 contactActions = ContactActions(
                     call = { opened += "call ${it.name}" },
@@ -88,7 +93,8 @@ class HomePageTest {
                 onAppDrawerClick = {},
                 onTimeClick = { opened += "clock" },
                 onDateClick = { opened += "calendar" },
-                onEventClick = { opened += it.title }
+                onEventClick = { opened += it.title },
+                drag = drag
             )
         }
     }
@@ -168,6 +174,41 @@ class HomePageTest {
 
         composeRule.onNodeWithText("App info").assertIsDisplayed()
         composeRule.onNodeWithText("Uninstall").assertIsDisplayed()
+    }
+
+    @Test
+    fun appsCanBeDraggedToTheDock() {
+        val drops = mutableListOf<Pair<String, Float>>()
+        composeRule.setContent {
+            val drag = remember { AppDragState() }
+            AppDragHost(state = drag, onDrop = { app, position -> drops += app.label to position }) {
+                Home(apps = listOf(app("Maps")), dock = listOf(app("Phone")), drag = drag)
+            }
+        }
+
+        val button = composeRule.onNodeWithContentDescription("All apps").fetchSemanticsNode()
+        val item = composeRule.onNodeWithText("Maps")
+        val distance = button.boundsInRoot.center - item.fetchSemanticsNode().boundsInRoot.center
+
+        fun drag(by: Offset) = item.performTouchInput {
+            down(center)
+            advanceEventTime(1_000)
+            repeat(10) { moveBy(by / 10f) }
+            up()
+        }
+
+        drag(by = distance / 2f)
+        composeRule.runOnIdle { assertEquals(emptyList<Any>(), drops) }
+
+        drag(by = distance)
+        composeRule.runOnIdle {
+            // The button is after the only app, in the second half.
+            assertEquals(listOf("Maps"), drops.map { it.first })
+            assertEquals(0.75f, drops.single().second, 0.1f)
+            assertEquals(emptyList<Any>(), scribbles)
+            assertEquals(emptyList<String>(), opened)
+        }
+        composeRule.onNodeWithText("App info").assertDoesNotExist()
     }
 
     @Test

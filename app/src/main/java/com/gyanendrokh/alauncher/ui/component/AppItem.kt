@@ -30,7 +30,10 @@ fun AppItem(app: AppEntity, actions: AppActions, modifier: Modifier = Modifier) 
             .combinedClickable(
                 onClick = { actions.open(app) },
                 onLongClickLabel = stringResource(R.string.app_menu),
-                onLongClick = { showMenu = true }
+                onLongClick = {
+                    showMenu = true
+                    actions.prepareDrag(app) { showMenu = false }
+                }
             )
             .fillMaxWidth()
             .padding(vertical = 10.dp, horizontal = 20.dp),

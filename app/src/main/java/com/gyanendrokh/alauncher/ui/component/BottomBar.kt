@@ -14,6 +14,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -21,29 +23,60 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
+import com.gyanendrokh.alauncher.data.AppRepository
+import com.gyanendrokh.alauncher.data.appsBeforeDrawerButton
+import com.gyanendrokh.alauncher.data.withDropped
 import com.gyanendrokh.alauncher.model.AppEntity
 
-/** The dock: the app drawer button, with half of the [apps] on each side. */
+/**
+ * The dock: the app drawer button, with half of the [apps] on each side. While an app is dragged on
+ * top of it, it looks like it would after dropping the app.
+ */
 @Composable
 fun BottomBar(
     apps: List<AppEntity>,
     actions: AppActions,
     onAppDrawerClick: () -> Unit,
+    drag: AppDragState,
     modifier: Modifier = Modifier
 ) {
-    val buttonPosition = (apps.size + 1) / 2
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val shownApps by remember(apps, drag, density, isRtl) {
+        derivedStateOf {
+            val dragged = drag.app
+            val position = drag.positionInDock(density, isRtl)
+
+            if (dragged == null || position == null) {
+                apps
+            } else {
+                apps.withDropped(dragged, position, AppRepository.DOCK_SIZE)
+            }
+        }
+    }
+    val buttonPosition = appsBeforeDrawerButton(shownApps.size)
+
+    DisposableEffect(drag) {
+        onDispose { drag.dockBounds = null }
+    }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceAround
     ) {
-        apps.take(buttonPosition).forEach { DockItem(it, actions) }
+        shownApps.take(buttonPosition).forEach { DockItem(it, actions, drag) }
 
         IconButton(
             modifier = Modifier
@@ -58,21 +91,26 @@ fun BottomBar(
             )
         }
 
-        apps.drop(buttonPosition).forEach { DockItem(it, actions) }
+        shownApps.drop(buttonPosition).forEach { DockItem(it, actions, drag) }
     }
 }
 
 @Composable
-private fun DockItem(app: AppEntity, actions: AppActions) = key(app.key) {
+private fun DockItem(app: AppEntity, actions: AppActions, drag: AppDragState) = key(app.key) {
     var showMenu by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
+            // The app itself is below the finger.
+            .alpha(if (drag.app?.key == app.key) 0.4f else 1f)
             .clip(CircleShape)
             .combinedClickable(
                 onClick = { actions.open(app) },
                 onLongClickLabel = stringResource(R.string.app_menu),
-                onLongClick = { showMenu = true }
+                onLongClick = {
+                    showMenu = true
+                    actions.prepareDrag(app) { showMenu = false }
+                }
             )
             .padding(2.dp)
     ) {

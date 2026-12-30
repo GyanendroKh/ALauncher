@@ -49,7 +49,9 @@ class AppActions(
     val uninstall: (AppEntity) -> Unit = {},
     val setInDock: (AppEntity, Boolean) -> Unit = { _, _ -> },
     val isInDock: (AppEntity) -> Boolean = { false },
-    val isDockFull: () -> Boolean = { false }
+    val isDockFull: () -> Boolean = { false },
+    /** Call on a long press, see [AppDragState.prepare]. */
+    val prepareDrag: (AppEntity, onStart: () -> Unit) -> Unit = { _, _ -> }
 )
 
 private class MenuItem(

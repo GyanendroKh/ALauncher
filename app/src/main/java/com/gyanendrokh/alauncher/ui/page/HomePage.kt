@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +39,7 @@ import com.gyanendrokh.alauncher.model.HomeRow
 import com.gyanendrokh.alauncher.model.homeRows
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
+import com.gyanendrokh.alauncher.ui.component.AppDragState
 import com.gyanendrokh.alauncher.ui.component.AppItem
 import com.gyanendrokh.alauncher.ui.component.BottomBar
 import com.gyanendrokh.alauncher.ui.component.ClockWidget
@@ -69,7 +71,8 @@ fun HomePage(
     onTimeClick: () -> Unit,
     onDateClick: () -> Unit,
     onEventClick: (CalendarEvent) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    drag: AppDragState = remember { AppDragState() }
 ) {
     // In landscape on a phone, the clock moves next to the apps to leave enough room for drawing.
     val isShort = LocalWindowInfo.current.containerDpSize.height < ShortWindowHeight
@@ -123,7 +126,8 @@ fun HomePage(
                 .padding(top = if (isShort) 8.dp else 20.dp),
             apps = dock,
             actions = actions,
-            onAppDrawerClick = onAppDrawerClick
+            onAppDrawerClick = onAppDrawerClick,
+            drag = drag
         )
     }
 }
