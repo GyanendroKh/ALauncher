@@ -33,7 +33,7 @@ fun AppItem(app: AppEntity, actions: AppActions, modifier: Modifier = Modifier) 
                 onLongClick = { showMenu = true }
             )
             .fillMaxWidth()
-            .padding(vertical = 15.dp, horizontal = 20.dp),
+            .padding(vertical = 10.dp, horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

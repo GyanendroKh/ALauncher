@@ -145,7 +145,7 @@ private fun HiddenAppItem(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AppIcon(app)
+        AppIcon(app, size = 45.dp)
 
         Text(
             modifier = Modifier.weight(1f),

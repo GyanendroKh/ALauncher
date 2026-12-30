@@ -42,11 +42,11 @@ import com.gyanendrokh.alauncher.ui.component.ScribblePad
 import com.gyanendrokh.alauncher.viewmodel.HomeState
 
 private const val MAX_HOME_APPS = 7
-private val AppItemHeight = 75.dp
+private val AppItemHeight = 76.dp
 private val ShortWindowHeight = 480.dp
 
 // Covers the app icons. Swipes that start there open the app drawer instead of drawing.
-private val SwipeStripWidth = 70.dp
+private val SwipeStripWidth = 80.dp
 
 @Composable
 fun HomePage(
