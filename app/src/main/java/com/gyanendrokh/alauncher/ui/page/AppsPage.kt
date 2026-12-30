@@ -109,7 +109,8 @@ fun AppsPage(
             }
         } else {
             val sections = remember(state.apps) { state.apps.sections() }
-            val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+            val bottomPadding =
+                WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
 
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
@@ -118,7 +119,7 @@ fun AppsPage(
                     // The items have some space at the end themselves.
                     contentPadding = PaddingValues(
                         end = FastScrollerWidth - 16.dp,
-                        bottom = bottomInset.asPaddingValues().calculateBottomPadding()
+                        bottom = bottomPadding
                     )
                 ) {
                     items(items = state.apps, key = { it.key }, contentType = { "app" }) { app ->
@@ -131,10 +132,8 @@ fun AppsPage(
                     FastScroller(
                         sections = sections,
                         onSelect = { listState.requestScrollToItem(it.index) },
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .windowInsetsPadding(bottomInset)
-                            .padding(vertical = 8.dp)
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 8.dp)
                     )
                 }
             }
