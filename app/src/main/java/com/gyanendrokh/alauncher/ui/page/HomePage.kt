@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +64,8 @@ fun HomePage(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // Letters and swipes that start at the edge of the screen are not meant to go back.
+            .systemGestureExclusion()
             .safeDrawingPadding()
             .padding(vertical = if (isShort) 8.dp else 20.dp)
     ) {
