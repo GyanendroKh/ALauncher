@@ -37,7 +37,8 @@ class LetterRecognizer(private val context: Context) : AutoCloseable {
      */
     suspend fun recognize(strokes: List<List<Offset>>): FloatArray? = withContext(dispatcher) {
         try {
-            rasterizeLetter(strokes)?.let { classifier.value?.classify(it) }
+            recognizeDottedLetter(strokes)
+                ?: rasterizeLetter(strokes)?.let { classifier.value?.classify(it) }
         } catch (e: LiteRtException) {
             Log.e(TAG, "Unable to recognize a letter", e)
             null

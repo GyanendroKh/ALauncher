@@ -63,8 +63,18 @@ class LetterClassifierTest {
     }
 
     @Test
+    fun drawsTheDotOfALetter() {
+        val line = listOf(Offset(50f, 40f), Offset(50f, 100f))
+        val image = rasterizeLetter(listOf(line, listOf(Offset(50f, 0f))))!!
+
+        // The dot is centered 3.5 px from the top.
+        assertEquals(1f, image[3 * LETTER_IMAGE_SIZE + LETTER_IMAGE_SIZE / 2], 0.1f)
+    }
+
+    @Test
     fun ignoresDots() {
         assertNull(rasterizeLetter(emptyList()))
+        assertNull(rasterizeLetter(listOf(listOf(Offset(5f, 5f)))))
         assertNull(rasterizeLetter(listOf(listOf(Offset(5f, 5f), Offset(5f, 5f)))))
     }
 }

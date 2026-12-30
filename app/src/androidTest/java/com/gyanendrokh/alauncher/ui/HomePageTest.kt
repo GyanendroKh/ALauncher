@@ -1,7 +1,14 @@
 package com.gyanendrokh.alauncher.ui
 
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -28,17 +35,20 @@ class HomePageTest {
     private fun app(label: String) = AppEntity(label, packageName = label, activityName = label)
 
     private fun setContent(apps: List<AppEntity>, dock: List<AppEntity> = emptyList()) {
-        composeRule.setContent {
-            LauncherTheme {
-                HomePage(
-                    state = HomeState(isLoading = false, apps = apps),
-                    dock = dock,
-                    actions = AppActions(open = { opened += it.label }),
-                    onScribble = { scribbles += it },
-                    onClearQuery = {},
-                    onAppDrawerClick = {}
-                )
-            }
+        composeRule.setContent { Home(apps, dock) }
+    }
+
+    @Composable
+    private fun Home(apps: List<AppEntity>, dock: List<AppEntity> = emptyList()) {
+        LauncherTheme {
+            HomePage(
+                state = HomeState(isLoading = false, apps = apps),
+                dock = dock,
+                actions = AppActions(open = { opened += it.label }),
+                onScribble = { scribbles += it },
+                onClearQuery = {},
+                onAppDrawerClick = {}
+            )
         }
     }
 
@@ -92,6 +102,100 @@ class HomePageTest {
             assertEquals(1, scribbles.size)
             assertEquals(2, scribbles.single().size)
             assertEquals(emptyList<String>(), opened)
+        }
+    }
+
+    /** The dot of an "i" used to open the app below it. */
+    @Test
+    fun dotIsPartOfTheLetter() {
+        setContent(apps = listOf(app("Maps"), app("Camera")))
+
+        val item = composeRule.onNodeWithText("Camera")
+        item.performTouchInput {
+            down(topLeft + Offset(60f, 60f))
+            moveBy(Offset(0f, 60f))
+            moveBy(Offset(0f, 60f))
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+        item.performTouchInput { click(topLeft + Offset(60f, 10f)) }
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        composeRule.runOnIdle {
+            assertEquals(emptyList<String>(), opened)
+            assertEquals(listOf(2), scribbles.map { it.size })
+        }
+    }
+
+    @Test
+    fun lateDotOpensNothing() {
+        setContent(apps = listOf(app("Maps")))
+
+        val item = composeRule.onNodeWithText("Maps")
+        composeRule.mainClock.autoAdvance = false
+        item.performTouchInput {
+            down(topLeft)
+            moveBy(Offset(0f, 60f))
+            moveBy(Offset(0f, 60f))
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(800)
+        assertEquals(1, scribbles.size)
+
+        item.performTouchInput { click() }
+        composeRule.mainClock.advanceTimeBy(2_000)
+        assertEquals(emptyList<String>(), opened)
+        assertEquals(1, scribbles.size)
+
+        // Taps work again after that.
+        item.performTouchInput { click() }
+        composeRule.mainClock.advanceTimeBy(500)
+        assertEquals(listOf("Maps"), opened)
+    }
+
+    /** The pager used to take over the stroke, which stretched the page. */
+    @Test
+    fun pagerIgnoresAStrokeWithARest() = assertPagerIgnores {
+        down(center)
+        repeat(3) { moveBy(Offset(-30f, 0f)) }
+        repeat(4) { moveBy(Offset.Zero) }
+        repeat(3) { moveBy(Offset(30f, 0f)) }
+        up()
+    }
+
+    @Test
+    fun pagerIgnoresAStrokeWithASecondFinger() = assertPagerIgnores {
+        down(center)
+        repeat(3) { moveBy(Offset(-30f, 0f)) }
+        down(1, center)
+        repeat(4) { moveBy(1, Offset(30f, 0f)) }
+        up(0)
+        repeat(4) { moveBy(1, Offset(30f, 0f)) }
+        up(1)
+    }
+
+    private fun assertPagerIgnores(stroke: TouchInjectionScope.() -> Unit) {
+        val pagerState = PagerState { 2 }
+        var drags = 0
+
+        composeRule.setContent {
+            LaunchedEffect(Unit) {
+                pagerState.interactionSource.interactions.collect {
+                    if (it is DragInteraction.Start) drags++
+                }
+            }
+            // The stretch would never let the test become idle.
+            HorizontalPager(state = pagerState, overscrollEffect = null) { page ->
+                if (page == 0) Home(apps = listOf(app("Maps")))
+            }
+        }
+
+        composeRule.onNodeWithText("Maps").performTouchInput(stroke)
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        composeRule.runOnIdle {
+            assertEquals(0, drags)
+            assertEquals(listOf(1), scribbles.map { it.size })
         }
     }
 }

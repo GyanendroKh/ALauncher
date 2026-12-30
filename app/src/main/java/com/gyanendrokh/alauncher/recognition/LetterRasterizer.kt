@@ -43,13 +43,11 @@ fun rasterizeLetter(strokes: List<List<Offset>>): FloatArray? {
 
     val path = Path()
     for (stroke in strokes) {
-        stroke.forEachIndexed { index, point ->
-            if (index == 0) {
-                path.moveTo(point.scaledX(), point.scaledY())
-            } else {
-                path.lineTo(point.scaledX(), point.scaledY())
-            }
-        }
+        val start = stroke.firstOrNull() ?: continue
+
+        path.moveTo(start.scaledX(), start.scaledY())
+        // Includes the start, for a stroke that is just a dot.
+        stroke.forEach { path.lineTo(it.scaledX(), it.scaledY()) }
     }
 
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

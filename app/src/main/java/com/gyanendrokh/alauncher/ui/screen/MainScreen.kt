@@ -59,7 +59,9 @@ fun MainScreen(
         viewModel.removeLastLetter()
     }
 
-    HorizontalPager(state = pagerState) { page ->
+    // Without the overscroll effect, which stretches the page when a letter is started outside of
+    // the area for drawing.
+    HorizontalPager(state = pagerState, overscrollEffect = null) { page ->
         if (page == 0) {
             HomePage(
                 state = home,
