@@ -33,12 +33,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.HomeRow
+import com.gyanendrokh.alauncher.model.homeRows
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppItem
 import com.gyanendrokh.alauncher.ui.component.BottomBar
 import com.gyanendrokh.alauncher.ui.component.ClockWidget
 import com.gyanendrokh.alauncher.ui.component.ScribblePad
+import com.gyanendrokh.alauncher.ui.component.WebSearchItem
 import com.gyanendrokh.alauncher.viewmodel.HomeState
 
 private const val MAX_HOME_APPS = 7
@@ -55,6 +58,7 @@ fun HomePage(
     actions: AppActions,
     onScribble: (strokes: List<List<Offset>>) -> Unit,
     onClearQuery: () -> Unit,
+    onWebSearch: (query: String) -> Unit,
     onAppDrawerClick: () -> Unit,
     onTimeClick: () -> Unit,
     onDateClick: () -> Unit,
@@ -82,6 +86,7 @@ fun HomePage(
                     state = state,
                     actions = actions,
                     onScribble = onScribble,
+                    onWebSearch = onWebSearch,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -96,6 +101,7 @@ fun HomePage(
                 state = state,
                 actions = actions,
                 onScribble = onScribble,
+                onWebSearch = onWebSearch,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -119,6 +125,7 @@ private fun AppsPad(
     state: HomeState,
     actions: AppActions,
     onScribble: (strokes: List<List<Offset>>) -> Unit,
+    onWebSearch: (query: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     ScribblePad(
@@ -129,7 +136,7 @@ private fun AppsPad(
     ) {
         when {
             state.isLoading -> CircularProgressIndicator()
-            state.apps.isEmpty() -> Text(
+            state.apps.isEmpty() && state.query.isEmpty() -> Text(
                 text = stringResource(R.string.no_apps_found),
                 style = MaterialTheme.typography.titleLarge
             )
@@ -146,8 +153,17 @@ private fun AppsPad(
                         Arrangement.Top
                     }
                 ) {
-                    state.apps.take(count).forEach { app ->
-                        key(app.key) { AppItem(app = app, actions = actions) }
+                    homeRows(state.query, state.apps, count).forEach { row ->
+                        when (row) {
+                            is HomeRow.App -> key(row.app.key) {
+                                AppItem(app = row.app, actions = actions)
+                            }
+
+                            is HomeRow.Web -> WebSearchItem(
+                                query = row.query,
+                                onClick = { onWebSearch(row.query) }
+                            )
+                        }
                     }
                 }
             }
@@ -203,6 +219,7 @@ private fun HomePagePreview() {
             actions = AppActions(),
             onScribble = {},
             onClearQuery = {},
+            onWebSearch = {},
             onAppDrawerClick = {},
             onTimeClick = {},
             onDateClick = {}

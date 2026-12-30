@@ -39,15 +39,23 @@ class HomePageTest {
 
     private fun app(label: String) = AppEntity(label, packageName = label, activityName = label)
 
-    private fun setContent(apps: List<AppEntity>, dock: List<AppEntity> = emptyList()) {
-        composeRule.setContent { Home(apps, dock) }
+    private fun setContent(
+        apps: List<AppEntity>,
+        dock: List<AppEntity> = emptyList(),
+        query: String = ""
+    ) {
+        composeRule.setContent { Home(apps, dock, query) }
     }
 
     @Composable
-    private fun Home(apps: List<AppEntity>, dock: List<AppEntity> = emptyList()) {
+    private fun Home(
+        apps: List<AppEntity>,
+        dock: List<AppEntity> = emptyList(),
+        query: String = ""
+    ) {
         LauncherTheme {
             HomePage(
-                state = HomeState(isLoading = false, apps = apps),
+                state = HomeState(isLoading = false, query = query, apps = apps),
                 dock = dock,
                 actions = AppActions(
                     open = { opened += it.label },
@@ -58,6 +66,7 @@ class HomePageTest {
                 ),
                 onScribble = { scribbles += it },
                 onClearQuery = {},
+                onWebSearch = { opened += "web: $it" },
                 onAppDrawerClick = {},
                 onTimeClick = { opened += "clock" },
                 onDateClick = { opened += "calendar" }
@@ -81,6 +90,15 @@ class HomePageTest {
         composeRule.onNodeWithText("Camera").performClick()
 
         composeRule.runOnIdle { assertEquals(listOf("Camera"), opened) }
+    }
+
+    @Test
+    fun searchesTheWebWhenNoAppIsFound() {
+        setContent(apps = emptyList(), query = "RAIN")
+
+        composeRule.onNodeWithText("Search the web for \"RAIN\"").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf("web: RAIN"), opened) }
     }
 
     @Test

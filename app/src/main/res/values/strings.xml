@@ -9,6 +9,8 @@
     <string name="open_calendar">Open calendar</string>
     <string name="no_clock">No clock app is installed</string>
     <string name="no_calendar">No calendar app is installed</string>
+    <string name="search_web">Search the web for \"%1$s\"</string>
+    <string name="no_web_search">No app to search the web is installed</string>
     <string name="open_app_drawer">All apps</string>
 
     <!-- App drawer -->

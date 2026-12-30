@@ -22,6 +22,7 @@ import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.util.openAppStore
 import com.gyanendrokh.alauncher.util.openCalendar
 import com.gyanendrokh.alauncher.util.openClock
+import com.gyanendrokh.alauncher.util.searchWeb
 import com.gyanendrokh.alauncher.util.storePageIntent
 import com.gyanendrokh.alauncher.util.tryStartActivity
 import com.gyanendrokh.alauncher.util.uninstall
@@ -93,6 +94,11 @@ fun MainScreen(
                 actions = actions,
                 onScribble = viewModel::onScribble,
                 onClearQuery = viewModel::clearHomeQuery,
+                onWebSearch = { query ->
+                    if (!context.searchWeb(query)) {
+                        context.toast(resources.getString(R.string.no_web_search))
+                    }
+                },
                 onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                 onTimeClick = { if (!context.openClock()) context.toast(resources.getString(R.string.no_clock)) },
                 onDateClick = { if (!context.openCalendar()) context.toast(resources.getString(R.string.no_calendar)) }

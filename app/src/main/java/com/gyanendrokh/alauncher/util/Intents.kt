@@ -1,5 +1,6 @@
 package com.gyanendrokh.alauncher.util
 
+import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -48,6 +49,21 @@ fun Context.storePageIntent(app: AppEntity): Intent? {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         .takeIf { it.resolveActivity(packageManager) != null }
 }
+
+/** Uses the search app, or else the browser. */
+fun Context.searchWeb(query: String): Boolean =
+    tryStartActivity(
+        Intent(Intent.ACTION_WEB_SEARCH)
+            .putExtra(SearchManager.QUERY, query)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    ) || tryStartActivity(
+        Intent(
+            Intent.ACTION_VIEW,
+            "https://www.google.com/search".toUri().buildUpon()
+                .appendQueryParameter("q", query)
+                .build()
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
 
 fun Context.openCalendar(): Boolean = tryStartActivity(mainIntent(Intent.CATEGORY_APP_CALENDAR))
 
