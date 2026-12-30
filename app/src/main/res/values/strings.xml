@@ -5,6 +5,10 @@
     <string name="scribble_hint">Draw a letter to find an app</string>
     <string name="no_apps_found">No apps found</string>
     <string name="clear">Clear</string>
+    <string name="open_clock">Open clock</string>
+    <string name="open_calendar">Open calendar</string>
+    <string name="no_clock">No clock app is installed</string>
+    <string name="no_calendar">No calendar app is installed</string>
     <string name="open_app_drawer">All apps</string>
 
     <!-- App drawer -->

@@ -1,7 +1,9 @@
 package com.gyanendrokh.alauncher.ui.screen
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -17,6 +19,8 @@ import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.page.AppsPage
 import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.util.openAppStore
+import com.gyanendrokh.alauncher.util.openCalendar
+import com.gyanendrokh.alauncher.util.openClock
 import com.gyanendrokh.alauncher.util.uninstall
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 import kotlinx.coroutines.launch
@@ -69,7 +73,9 @@ fun MainScreen(
                 actions = actions,
                 onScribble = viewModel::onScribble,
                 onClearQuery = viewModel::clearHomeQuery,
-                onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } }
+                onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+                onTimeClick = { if (!context.openClock()) context.toast(R.string.no_clock) },
+                onDateClick = { if (!context.openCalendar()) context.toast(R.string.no_calendar) }
             )
         } else {
             AppsPage(
@@ -79,12 +85,13 @@ fun MainScreen(
                 isActive = pagerState.settledPage == page,
                 actions = actions,
                 onStoreClick = {
-                    if (!context.openAppStore()) {
-                        Toast.makeText(context, R.string.no_app_store, Toast.LENGTH_SHORT).show()
-                    }
+                    if (!context.openAppStore()) context.toast(R.string.no_app_store)
                 },
                 onSettingsClick = onSettingsClick
             )
         }
     }
 }
+
+private fun Context.toast(@StringRes text: Int) =
+    Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

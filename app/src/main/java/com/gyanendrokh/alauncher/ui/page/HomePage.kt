@@ -56,6 +56,8 @@ fun HomePage(
     onScribble: (strokes: List<List<Offset>>) -> Unit,
     onClearQuery: () -> Unit,
     onAppDrawerClick: () -> Unit,
+    onTimeClick: () -> Unit,
+    onDateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // In landscape on a phone, the clock moves next to the apps to leave enough room for drawing.
@@ -72,7 +74,7 @@ fun HomePage(
         if (isShort) {
             Row(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    ClockWidget()
+                    ClockWidget(onTimeClick = onTimeClick, onDateClick = onDateClick)
                     QueryBar(state = state, onClear = onClearQuery)
                 }
 
@@ -86,7 +88,7 @@ fun HomePage(
                 )
             }
         } else {
-            ClockWidget()
+            ClockWidget(onTimeClick = onTimeClick, onDateClick = onDateClick)
 
             QueryBar(state = state, onClear = onClearQuery)
 
@@ -200,7 +202,9 @@ private fun HomePagePreview() {
             actions = AppActions(),
             onScribble = {},
             onClearQuery = {},
-            onAppDrawerClick = {}
+            onAppDrawerClick = {},
+            onTimeClick = {},
+            onDateClick = {}
         )
     }
 }

@@ -6,6 +6,9 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -47,7 +50,9 @@ class HomePageTest {
                 actions = AppActions(open = { opened += it.label }),
                 onScribble = { scribbles += it },
                 onClearQuery = {},
-                onAppDrawerClick = {}
+                onAppDrawerClick = {},
+                onTimeClick = { opened += "clock" },
+                onDateClick = { opened += "calendar" }
             )
         }
     }
@@ -68,6 +73,21 @@ class HomePageTest {
         composeRule.onNodeWithText("Camera").performClick()
 
         composeRule.runOnIdle { assertEquals(listOf("Camera"), opened) }
+    }
+
+    @Test
+    fun timeAndDateOpenTheirApps() {
+        setContent(apps = listOf(app("Maps")))
+
+        for (label in listOf("Open clock", "Open calendar")) {
+            composeRule.onNode(
+                SemanticsMatcher(label) {
+                    it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+                }
+            ).performClick()
+        }
+
+        composeRule.runOnIdle { assertEquals(listOf("clock", "calendar"), opened) }
     }
 
     @Test
