@@ -19,6 +19,11 @@
     <string name="open_contact">Open contact</string>
     <string name="open_app_drawer">All apps</string>
 
+    <plurals name="notifications">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
+
     <!-- App drawer -->
     <string name="apps">Apps</string>
     <string name="search_apps">Search apps</string>
@@ -46,6 +51,8 @@
     <string name="search_contacts_summary">Draw letters to find people to call or text</string>
     <string name="show_events">Show the next event</string>
     <string name="show_events_summary">See what is coming up in your calendar below the date</string>
+    <string name="show_badges">Notification badges</string>
+    <string name="show_badges_summary">Show the number of notifications on the icons of apps</string>
     <string name="permission_needed">Allow the permission here to use this</string>
     <string name="hidden_apps">Hidden apps</string>
     <string name="hidden_apps_summary">Selected apps don\'t show up on the home screen or in the list of apps. Touch and hold an app to open it.</string>

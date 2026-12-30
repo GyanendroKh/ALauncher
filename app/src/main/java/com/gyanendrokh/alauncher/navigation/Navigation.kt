@@ -5,7 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
@@ -15,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -23,6 +26,7 @@ import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.ui.component.AppDragHost
 import com.gyanendrokh.alauncher.ui.component.AppDragState
+import com.gyanendrokh.alauncher.ui.component.LocalNotificationCounts
 import com.gyanendrokh.alauncher.ui.screen.MainScreen
 import com.gyanendrokh.alauncher.ui.screen.SettingsScreen
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
@@ -90,13 +94,17 @@ fun Navigation(viewModel: AppsViewModel) {
             onBack = { backStack.removeLastOrNull() },
             entryProvider = entryProvider {
                 entry<Main> {
-                    MainScreen(
-                        viewModel = viewModel,
-                        pagerState = pagerState,
-                        drag = drag,
-                        onOpenApp = openApp,
-                        onSettingsClick = dropUnlessResumed { backStack.add(Settings) }
-                    )
+                    val counts by viewModel.notificationCounts.collectAsStateWithLifecycle()
+
+                    CompositionLocalProvider(LocalNotificationCounts provides counts) {
+                        MainScreen(
+                            viewModel = viewModel,
+                            pagerState = pagerState,
+                            drag = drag,
+                            onOpenApp = openApp,
+                            onSettingsClick = dropUnlessResumed { backStack.add(Settings) }
+                        )
+                    }
                 }
 
                 entry<Settings> {

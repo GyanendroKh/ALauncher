@@ -46,12 +46,14 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gyanendrokh.alauncher.NotificationListener
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.ui.component.AppIcon
 import com.gyanendrokh.alauncher.util.changeWallpaper
 import com.gyanendrokh.alauncher.util.defaultLauncherIntent
 import com.gyanendrokh.alauncher.util.isDefaultLauncher
+import com.gyanendrokh.alauncher.util.openNotificationAccess
 import com.gyanendrokh.alauncher.util.openOwnAppInfo
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 
@@ -64,10 +66,13 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
 
     val searchContacts by viewModel.searchContacts.collectAsStateWithLifecycle()
     val showEvents by viewModel.showEvents.collectAsStateWithLifecycle()
+    val showBadges by viewModel.showBadges.collectAsStateWithLifecycle()
 
     var isDefaultLauncher by remember { mutableStateOf(context.isDefaultLauncher()) }
+    var canReadNotifications by remember { mutableStateOf(NotificationListener.isAllowed(context)) }
     LifecycleResumeEffect(context) {
         isDefaultLauncher = context.isDefaultLauncher()
+        canReadNotifications = NotificationListener.isAllowed(context)
         onPauseOrDispose {}
     }
     // The system only shows the role request when it is started for a result.
@@ -131,6 +136,21 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
             )
         }
 
+        item(contentType = "switch") {
+            SwitchItem(
+                title = stringResource(R.string.show_badges),
+                summary = stringResource(R.string.show_badges_summary),
+                isOn = showBadges && canReadNotifications,
+                onChange = { turnOn ->
+                    // Without the access, they show up when the user grants it.
+                    viewModel.setShowBadges(turnOn)
+                    if (turnOn && !canReadNotifications) {
+                        context.openNotificationAccess(NotificationListener.component(context))
+                    }
+                }
+            )
+        }
+
         item(contentType = "section") {
             TitleAndSummary(
                 modifier = Modifier.semantics { heading() },
@@ -188,21 +208,31 @@ private fun PermissionSwitch(
         }
     }
 
-    val isOn = isEnabled && isGranted
+    SwitchItem(
+        title = title,
+        summary = summary,
+        isOn = isEnabled && isGranted,
+        onChange = { turnOn ->
+            if (turnOn && !isGranted) {
+                couldExplain = canExplain()
+                request.launch(permission)
+            } else {
+                onEnabledChange(turnOn)
+            }
+        }
+    )
+}
+
+@Composable
+private fun SwitchItem(
+    title: String,
+    summary: String,
+    isOn: Boolean,
+    onChange: (Boolean) -> Unit
+) {
     Row(
         modifier = Modifier
-            .toggleable(
-                value = isOn,
-                role = Role.Switch,
-                onValueChange = { turnOn ->
-                    if (turnOn && !isGranted) {
-                        couldExplain = canExplain()
-                        request.launch(permission)
-                    } else {
-                        onEnabledChange(turnOn)
-                    }
-                }
-            )
+            .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
             .fillMaxWidth()
             .padding(end = 20.dp),
         verticalAlignment = Alignment.CenterVertically

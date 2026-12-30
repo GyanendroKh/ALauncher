@@ -50,6 +50,7 @@ fun AppItem(app: AppEntity, actions: AppActions, modifier: Modifier = Modifier) 
 
         Box {
             AppIcon(app)
+            AppBadge(app, modifier = Modifier.align(Alignment.TopEnd))
             AppMenu(app, actions, expanded = showMenu, onDismiss = { showMenu = false })
         }
     }

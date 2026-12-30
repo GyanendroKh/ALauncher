@@ -30,7 +30,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
@@ -99,22 +103,34 @@ fun BottomBar(
 private fun DockItem(app: AppEntity, actions: AppActions, drag: AppDragState) = key(app.key) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            // The app itself is below the finger.
-            .alpha(if (drag.app?.key == app.key) 0.4f else 1f)
-            .clip(CircleShape)
-            .combinedClickable(
-                onClick = { actions.open(app) },
-                onLongClickLabel = stringResource(R.string.app_menu),
-                onLongClick = {
-                    showMenu = true
-                    actions.prepareDrag(app) { showMenu = false }
-                }
-            )
-            .padding(2.dp)
-    ) {
-        AppIcon(app, contentDescription = app.label)
-        AppMenu(app, actions, expanded = showMenu, onDismiss = { showMenu = false })
+    val count = notificationCount(app)
+    val description = if (count > 0) {
+        "${app.label}, " + pluralStringResource(R.plurals.notifications, count, count)
+    } else {
+        app.label
+    }
+
+    // The app itself is below the finger while it is dragged.
+    Box(modifier = Modifier.alpha(if (drag.app?.key == app.key) 0.4f else 1f)) {
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .combinedClickable(
+                    onClick = { actions.open(app) },
+                    onLongClickLabel = stringResource(R.string.app_menu),
+                    onLongClick = {
+                        showMenu = true
+                        actions.prepareDrag(app) { showMenu = false }
+                    }
+                )
+                .semantics { contentDescription = description }
+                .padding(2.dp)
+        ) {
+            AppIcon(app)
+            AppMenu(app, actions, expanded = showMenu, onDismiss = { showMenu = false })
+        }
+
+        // Would be cut off inside of the circle. The description of the app includes it.
+        AppBadge(app, modifier = Modifier.align(Alignment.TopEnd).clearAndSetSemantics {})
     }
 }

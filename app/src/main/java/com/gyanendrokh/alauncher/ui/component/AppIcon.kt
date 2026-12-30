@@ -22,8 +22,7 @@ val LocalIconLoader = staticCompositionLocalOf<IconLoader?> { null }
 fun AppIcon(
     app: AppEntity,
     modifier: Modifier = Modifier,
-    size: Dp = dimensionResource(R.dimen.app_icon_size),
-    contentDescription: String? = null
+    size: Dp = dimensionResource(R.dimen.app_icon_size)
 ) {
     val loader = LocalIconLoader.current
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
@@ -37,7 +36,8 @@ fun AppIcon(
         null -> Spacer(modifier = sizeModifier)
         else -> Image(
             bitmap = bitmap,
-            contentDescription = contentDescription,
+            // It is always next to the label, or part of something that has a description.
+            contentDescription = null,
             modifier = sizeModifier
         )
     }

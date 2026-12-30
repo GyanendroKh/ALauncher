@@ -3,6 +3,7 @@ package com.gyanendrokh.alauncher.util
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -123,6 +124,17 @@ fun Context.openOwnAppInfo(): Boolean = tryStartActivity(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)
     )
 )
+
+/** Where the user can let [listener] see the notifications. */
+fun Context.openNotificationAccess(listener: ComponentName): Boolean {
+    val isOpen = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && tryStartActivity(
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener.flattenToString()
+        )
+    )
+
+    return isOpen || tryStartActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+}
 
 /** Asks the user to confirm. */
 fun Context.uninstall(app: AppEntity): Boolean {

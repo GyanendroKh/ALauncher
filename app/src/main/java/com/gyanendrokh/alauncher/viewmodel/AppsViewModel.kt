@@ -5,9 +5,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gyanendrokh.alauncher.LauncherApplication
+import com.gyanendrokh.alauncher.NotificationListener
 import com.gyanendrokh.alauncher.data.AppRepository
 import com.gyanendrokh.alauncher.data.AppUsage
 import com.gyanendrokh.alauncher.data.MatchQuality
+import com.gyanendrokh.alauncher.data.ProfilePackage
 import com.gyanendrokh.alauncher.data.bestMatches
 import com.gyanendrokh.alauncher.data.search
 import com.gyanendrokh.alauncher.data.sortedByUsage
@@ -117,8 +119,13 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     /** The events of the next days, if the user wants to see them. */
     val calendarEvents: StateFlow<List<CalendarEvent>> = events.items
 
+    /** Empty unless the user wants to see badges. */
+    val notificationCounts: StateFlow<Map<ProfilePackage, Int>> =
+        (application as LauncherApplication).notificationCounts.counts
+
     val searchContacts: StateFlow<Boolean> = preferences.searchContacts
     val showEvents: StateFlow<Boolean> = preferences.showEvents
+    val showBadges: StateFlow<Boolean> = preferences.showBadges
 
     val drawerState: StateFlow<DrawerState> = combine(visibleApps, drawerQuery) { apps, query ->
         if (apps == null) return@combine DrawerState()
@@ -211,6 +218,11 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     fun setSearchContacts(enabled: Boolean) = preferences.setSearchContacts(enabled)
 
     fun setShowEvents(enabled: Boolean) = preferences.setShowEvents(enabled)
+
+    fun setShowBadges(enabled: Boolean) {
+        preferences.setShowBadges(enabled)
+        if (enabled) NotificationListener.start(getApplication())
+    }
 
     suspend fun loadShortcuts(app: AppEntity): List<AppShortcut> = repository.loadShortcuts(app)
 

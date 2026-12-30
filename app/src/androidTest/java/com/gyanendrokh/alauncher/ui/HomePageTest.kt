@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -11,14 +12,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.gyanendrokh.alauncher.data.ProfilePackage
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppExtras
 import com.gyanendrokh.alauncher.model.AppShortcut
@@ -29,6 +33,7 @@ import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppDragHost
 import com.gyanendrokh.alauncher.ui.component.AppDragState
 import com.gyanendrokh.alauncher.ui.component.ContactActions
+import com.gyanendrokh.alauncher.ui.component.LocalNotificationCounts
 import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.viewmodel.HomeState
 import org.junit.Assert.assertEquals
@@ -174,6 +179,24 @@ class HomePageTest {
 
         composeRule.onNodeWithText("App info").assertIsDisplayed()
         composeRule.onNodeWithText("Uninstall").assertIsDisplayed()
+    }
+
+    @Test
+    fun badgesShowTheNumberOfNotifications() {
+        composeRule.setContent {
+            val counts = mapOf(ProfilePackage("Phone", 0) to 1, ProfilePackage("Mail", 0) to 120)
+
+            CompositionLocalProvider(LocalNotificationCounts provides counts) {
+                Home(apps = listOf(app("Mail"), app("Maps")), dock = listOf(app("Phone")))
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Phone, 1 notification").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("120 notifications", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(
+            "notification", substring = true, useUnmergedTree = true
+        ).assertCountEquals(2)
     }
 
     @Test
