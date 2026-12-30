@@ -5,13 +5,20 @@ import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 private const val HOURS_PER_DAY = 24
+private const val DAYS_PER_WEEK = 7
+private const val HOURS_PER_WEEK = DAYS_PER_WEEK * HOURS_PER_DAY
 
 // Launches further away than this from a time of day don't count for it.
 private const val MAX_HOURS_APART = 3f
+
+// How much launches count on another day, compared to the same day of the week. Working days have
+// more in common with each other than with the weekend, assumed to be Saturday and Sunday.
+private const val SIMILAR_DAY_WEIGHT = 0.7
+private const val OTHER_DAY_WEIGHT = 0.3
 
 // Hours that are left with less than this are forgotten.
 private const val MIN_HOUR_SCORE = 0.01
@@ -21,7 +28,8 @@ private const val MIN_HOUR_SCORE = 0.01
  * [HALF_LIFE_MILLIS]. Recent habits therefore outweigh old ones.
  *
  * @param score all points
- * @param hours the points per hour of the day (0 to 23), in the local time of each launch
+ * @param hours the points per hour of the week (0 to 167, starting on Monday), in the local time of
+ * each launch
  */
 data class AppUsage(
     val score: Double,
@@ -31,15 +39,18 @@ data class AppUsage(
 
     fun scoreAt(now: Long): Double = score * decay(now)
 
-    /** The points from launches around [timeOfDay] on any day, the closer the more they count. */
-    fun scoreAround(timeOfDay: Float, now: Long): Double =
+    /**
+     * The points from launches around the time of day of [timeOfWeek]. The closer they are, and the
+     * more similar the day of the week is, the more they count.
+     */
+    fun scoreAround(timeOfWeek: Float, now: Long): Double =
         decay(now) * hours.entries.sumOf { (hour, score) ->
-            score * closeness(hoursApart(timeOfDay, hour + 0.5f))
+            score * similarity(timeOfWeek, hour + 0.5f)
         }
 
-    fun launchedAt(now: Long, timeOfDay: Float): AppUsage {
+    fun launchedAt(now: Long, timeOfWeek: Float): AppUsage {
         val decay = decay(now)
-        val hour = timeOfDay.toInt()
+        val hour = timeOfWeek.toInt()
         val remaining = hours.mapValues { it.value * decay }.filterValues { it >= MIN_HOUR_SCORE }
 
         return AppUsage(
@@ -50,7 +61,9 @@ data class AppUsage(
     }
 
     fun serialize(): String =
-        "$score:$updatedAt:" + hours.entries.joinToString(",") { "${it.key}=${it.value}" }
+        "$score:$updatedAt:" + hours.entries.joinToString(",") { (hour, score) ->
+            "${hour / HOURS_PER_DAY}.${hour % HOURS_PER_DAY}=$score"
+        }
 
     private fun decay(now: Long): Double {
         val elapsed = (now - updatedAt).coerceAtLeast(0)
@@ -70,45 +83,74 @@ data class AppUsage(
             return AppUsage(
                 score = parts[0].toDoubleOrNull() ?: return null,
                 updatedAt = parts[1].toLongOrNull() ?: return null,
-                hours = parts.getOrElse(2) { "" }.split(',').mapNotNull { entry ->
-                    val hour = entry.substringBefore('=').toIntOrNull()
-                    val score = entry.substringAfter('=').toDoubleOrNull()
-
-                    if (hour in 0 until HOURS_PER_DAY && score != null) hour!! to score else null
-                }.toMap()
+                hours = parts.getOrElse(2) { "" }.split(',').flatMap(::parseHour).toMap()
             )
+        }
+
+        private fun parseHour(entry: String): List<Pair<Int, Double>> {
+            val score = entry.substringAfter('=').toDoubleOrNull() ?: return emptyList()
+            val time = entry.substringBefore('=').split('.')
+            val hour = time.last().toIntOrNull()?.takeIf { it in 0 until HOURS_PER_DAY }
+                ?: return emptyList()
+
+            // Older versions didn't save the day. It could have been any.
+            if (time.size == 1) {
+                return List(DAYS_PER_WEEK) { it * HOURS_PER_DAY + hour to score / DAYS_PER_WEEK }
+            }
+
+            val day = time.first().toIntOrNull()?.takeIf { it in 0 until DAYS_PER_WEEK }
+                ?: return emptyList()
+            return listOf(day * HOURS_PER_DAY + hour to score)
         }
     }
 }
 
-/** The local time as the number of hours since midnight, 13.5 being half past one. */
-fun timeOfDay(millis: Long, timeZone: TimeZone = TimeZone.getDefault()): Float {
+/** The local time as the number of hours since Monday at midnight, 37.5 being Tuesday 13:30. */
+fun timeOfWeek(millis: Long, timeZone: TimeZone = TimeZone.getDefault()): Float {
     val calendar = Calendar.getInstance(timeZone).apply { timeInMillis = millis }
-    return calendar.get(Calendar.HOUR_OF_DAY) + calendar.get(Calendar.MINUTE) / 60f
+    val day = (calendar.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY).mod(DAYS_PER_WEEK)
+
+    return day * HOURS_PER_DAY +
+            calendar.get(Calendar.HOUR_OF_DAY) + calendar.get(Calendar.MINUTE) / 60f
 }
 
-/** 23:00 and 01:00 are two hours apart. */
-private fun hoursApart(a: Float, b: Float): Float {
-    val difference = abs(a - b)
-    return min(difference, HOURS_PER_DAY - difference)
+/** How much a launch at the time [launch] of the week says about [time], from 0 to 1. */
+private fun similarity(time: Float, launch: Float): Double {
+    val difference = (time - launch).mod(HOURS_PER_WEEK.toFloat())
+
+    // 23:00 on Sunday and 01:00 on Monday are two hours apart, and count as the same day.
+    val daysAgo = (difference / HOURS_PER_DAY).roundToInt()
+    val hoursApart = abs(difference - daysAgo * HOURS_PER_DAY)
+
+    // 1 at the same time, about 0.6 an hour away.
+    val closeness =
+        if (hoursApart > MAX_HOURS_APART) 0.0 else exp(-hoursApart * hoursApart / 2.0)
+
+    val day = time.toInt() / HOURS_PER_DAY
+    val launchDay = (day - daysAgo).mod(DAYS_PER_WEEK)
+    val dayWeight = when {
+        launchDay == day -> 1.0
+        isWeekend(launchDay) == isWeekend(day) -> SIMILAR_DAY_WEIGHT
+        else -> OTHER_DAY_WEIGHT
+    }
+
+    return closeness * dayWeight
 }
 
-/** 1 at the same time, about 0.6 an hour away, and 0 beyond [MAX_HOURS_APART]. */
-private fun closeness(hoursApart: Float): Double =
-    if (hoursApart > MAX_HOURS_APART) 0.0 else exp(-hoursApart * hoursApart / 2.0)
+private fun isWeekend(day: Int) = day >= 5
 
 /**
- * Sorts by usage around [timeOfDay], most used first. The apps that aren't used around that time
+ * Sorts by usage around [timeOfWeek], most used first. The apps that aren't used around that time
  * follow, sorted by usage at any time. Apps that were never launched keep their order at the end.
  */
 fun List<AppEntity>.sortedByUsage(
     usage: Map<String, AppUsage>,
     now: Long,
-    timeOfDay: Float
+    timeOfWeek: Float
 ): List<AppEntity> =
     map { app ->
         val appUsage = usage[app.key] ?: AppUsage.None
-        Triple(app, appUsage.scoreAround(timeOfDay, now), appUsage.scoreAt(now))
+        Triple(app, appUsage.scoreAround(timeOfWeek, now), appUsage.scoreAt(now))
     }
         .sortedWith(compareByDescending<Triple<AppEntity, Double, Double>> { it.second }
             .thenByDescending { it.third })

@@ -10,7 +10,7 @@ import com.gyanendrokh.alauncher.data.AppUsage
 import com.gyanendrokh.alauncher.data.MatchQuality
 import com.gyanendrokh.alauncher.data.search
 import com.gyanendrokh.alauncher.data.sortedByUsage
-import com.gyanendrokh.alauncher.data.timeOfDay
+import com.gyanendrokh.alauncher.data.timeOfWeek
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppShortcut
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
@@ -86,7 +86,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     ) { apps, dock, usage, query, scribbleLearned ->
         if (apps == null) return@combine HomeState()
 
-        val byUsage = apps.sortedByUsage(usage.apps, usage.now, timeOfDay(usage.now))
+        val byUsage = apps.sortedByUsage(usage.apps, usage.now, timeOfWeek(usage.now))
         HomeState(
             isLoading = false,
             query = query,

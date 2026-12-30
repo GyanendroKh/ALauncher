@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.TimeZone
+import kotlin.math.exp
 
 class AppUsageTest {
 
@@ -13,8 +14,8 @@ class AppUsageTest {
 
     private fun app(label: String) = AppEntity(label, packageName = label, activityName = label)
 
-    private fun launches(count: Int, timeOfDay: Float) =
-        (1..count).fold(AppUsage.None) { usage, _ -> usage.launchedAt(now = 0, timeOfDay) }
+    private fun launches(count: Int, timeOfWeek: Float) =
+        (1..count).fold(AppUsage.None) { usage, _ -> usage.launchedAt(now = 0, timeOfWeek) }
 
     @Test
     fun `score halves over the half-life`() {
@@ -36,13 +37,13 @@ class AppUsageTest {
 
         assertEquals(
             AppUsage(score = 3.0, updatedAt = halfLife, hours = mapOf(8 to 2.5, 9 to 0.5)),
-            usage.launchedAt(halfLife, timeOfDay = 8.9f)
+            usage.launchedAt(halfLife, timeOfWeek = 8.9f)
         )
     }
 
     @Test
     fun `launches count less the further away they are, also across midnight`() {
-        val usage = launches(1, timeOfDay = 23.5f)
+        val usage = launches(1, timeOfWeek = 23.5f)
 
         val scores = listOf(23.5f, 0.5f, 1.5f, 12f).map { usage.scoreAround(it, now = 0) }
 
@@ -55,7 +56,7 @@ class AppUsageTest {
     @Test
     fun `survives serialization`() {
         val usage = AppUsage(
-            score = 1.234567, updatedAt = 1_700_000_000_000, hours = mapOf(0 to 1.0, 23 to 0.25)
+            score = 1.234567, updatedAt = 1_700_000_000_000, hours = mapOf(0 to 1.0, 167 to 0.25)
         )
 
         assertEquals(usage, AppUsage.parse(usage.serialize()))
@@ -65,16 +66,44 @@ class AppUsageTest {
     }
 
     @Test
-    fun `reads what was saved before hours were`() {
+    fun `reads what older versions saved`() {
         assertEquals(AppUsage(score = 1.5, updatedAt = 20), AppUsage.parse("1.5:20"))
+
+        // Hours without a day count the same on each of them.
+        val usage = AppUsage.parse("7.0:0:8=7.0,24=1.0")!!
+        assertEquals((0..6).associate { it * 24 + 8 to 1.0 }, usage.hours)
     }
 
     @Test
-    fun `time of day is local`() {
+    fun `time of week is local`() {
+        // 1970 started on a Thursday.
         val halfPastOne = (13 * 60 + 30) * 60_000L
 
-        assertEquals(13.5f, timeOfDay(halfPastOne, TimeZone.getTimeZone("UTC")))
-        assertEquals(19f, timeOfDay(halfPastOne, TimeZone.getTimeZone("GMT+05:30")))
+        assertEquals(3 * 24 + 13.5f, timeOfWeek(halfPastOne, TimeZone.getTimeZone("UTC")))
+        assertEquals(3 * 24 + 19f, timeOfWeek(halfPastOne, TimeZone.getTimeZone("GMT+05:30")))
+        assertEquals(4 * 24 + 1.5f, timeOfWeek(halfPastOne, TimeZone.getTimeZone("GMT+12:00")))
+    }
+
+    @Test
+    fun `launches count more on similar days`() {
+        fun day(day: Int) = day * 24 + 8.5f
+        val tuesday = launches(1, timeOfWeek = day(1))
+        val sunday = launches(1, timeOfWeek = day(6))
+
+        assertEquals(1.0, tuesday.scoreAround(day(1), now = 0), 1e-6)
+        assertEquals(0.7, tuesday.scoreAround(day(4), now = 0), 1e-6)
+        assertEquals(0.3, tuesday.scoreAround(day(5), now = 0), 1e-6)
+        assertEquals(0.7, sunday.scoreAround(day(5), now = 0), 1e-6)
+        assertEquals(0.3, sunday.scoreAround(day(0), now = 0), 1e-6)
+    }
+
+    @Test
+    fun `the day doesn't change at midnight`() {
+        val sunday = launches(1, timeOfWeek = 6 * 24 + 23.5f)
+
+        // An hour later is already Monday. A day after that is a similar one.
+        assertEquals(exp(-0.5), sunday.scoreAround(0.5f, now = 0), 1e-6)
+        assertEquals(0.7 * exp(-0.5), sunday.scoreAround(24.5f, now = 0), 1e-6)
     }
 
     @Test
@@ -82,12 +111,12 @@ class AppUsageTest {
         val (a, morning, unused, evening) = listOf(app("A"), app("B"), app("C"), app("D"))
         val apps = listOf(a, morning, unused, evening)
         val usage = mapOf(
-            a.key to launches(1, timeOfDay = 14f),
-            morning.key to launches(2, timeOfDay = 8f),
-            evening.key to launches(9, timeOfDay = 20f)
+            a.key to launches(1, timeOfWeek = 14f),
+            morning.key to launches(2, timeOfWeek = 8f),
+            evening.key to launches(9, timeOfWeek = 20f)
         )
 
-        fun sortedAt(timeOfDay: Float) = apps.sortedByUsage(usage, now = 0, timeOfDay)
+        fun sortedAt(timeOfWeek: Float) = apps.sortedByUsage(usage, now = 0, timeOfWeek)
 
         assertEquals(listOf(morning, evening, a, unused), sortedAt(8.5f))
         assertEquals(listOf(evening, morning, a, unused), sortedAt(20.5f))

@@ -49,7 +49,7 @@ class LauncherPreferences(context: Context) {
     }
 
     fun recordLaunch(key: String, now: Long = System.currentTimeMillis()) {
-        val updated = (usage[key] ?: AppUsage.None).launchedAt(now, timeOfDay(now))
+        val updated = (usage[key] ?: AppUsage.None).launchedAt(now, timeOfWeek(now))
 
         usage = usage + (key to updated)
         launches.edit { putString(key, updated.serialize()) }
