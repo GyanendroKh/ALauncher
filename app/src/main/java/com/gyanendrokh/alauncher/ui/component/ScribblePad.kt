@@ -18,10 +18,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -42,33 +39,27 @@ private const val LETTER_TIMEOUT_MILLIS = 700L
 private const val LATE_TAP_MILLIS = 300L
 
 private class Scribble {
-    val strokes = mutableListOf<MutableList<Offset>>()
-    val path = Path()
+    val strokes = mutableListOf<InkStroke>()
 
-    /** The path itself is not observable, reading this makes the drawing follow it. */
+    /** The strokes are not observable, reading this makes the drawing follow them. */
     var revision by mutableIntStateOf(0)
         private set
 
     /** Whether a letter is being drawn, in which case every touch belongs to it, even a tap. */
     var isActive = false
 
-    fun moveTo(point: Offset) {
-        strokes += mutableListOf(point)
-        path.moveTo(point.x, point.y)
-        // Makes a tap visible, as a dot.
-        path.lineTo(point.x, point.y)
+    fun start(stroke: InkStroke) {
+        strokes += stroke
         revision++
     }
 
-    fun lineTo(point: Offset) {
-        strokes.last() += point
-        path.lineTo(point.x, point.y)
+    fun lineTo(point: Offset, timeMillis: Long) {
+        strokes.last().lineTo(point, timeMillis)
         revision++
     }
 
     fun clear() {
         strokes.clear()
-        path.rewind()
         revision++
     }
 }
@@ -100,15 +91,11 @@ fun ScribblePad(
                 drawContent()
 
                 if (scribble.revision > 0) {
-                    drawPath(
-                        path = scribble.path,
-                        color = Color.White,
-                        style = Stroke(
-                            width = 7.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-                    )
+                    for (stroke in scribble.strokes) {
+                        stroke.forEachLine { start, end, width ->
+                            drawLine(Color.White, start, end, width, StrokeCap.Round)
+                        }
+                    }
                 }
             }
             .pointerInput(enabled, endInset, isRtl) {
@@ -127,7 +114,7 @@ fun ScribblePad(
                     if (scribble.isActive) {
                         timeout?.cancel()
                         down.consume()
-                        scribble.moveTo(down.position)
+                        scribble.start(InkStroke(down.position, down.uptimeMillis, density))
                     } else {
                         val distanceToEnd =
                             if (isRtl) down.position.x else size.width - down.position.x
@@ -141,8 +128,8 @@ fun ScribblePad(
                         } ?: return@awaitEachGesture
 
                         scribble.isActive = true
-                        scribble.moveTo(down.position)
-                        scribble.lineTo(start.position)
+                        scribble.start(InkStroke(down.position, down.uptimeMillis, density))
+                        scribble.lineTo(start.position, start.uptimeMillis)
                     }
 
                     try {
@@ -150,8 +137,8 @@ fun ScribblePad(
 
                         // Without a line it is a late dot, the letter it belongs to is done.
                         val hasLine = scribble.strokes.any { stroke ->
-                            stroke.any {
-                                (it - stroke[0]).getDistance() > viewConfiguration.touchSlop
+                            stroke.points.any {
+                                (it - stroke.points[0]).getDistance() > viewConfiguration.touchSlop
                             }
                         }
                         if (!isComplete || !hasLine) scribble.clear()
@@ -159,7 +146,7 @@ fun ScribblePad(
                         timeout = scope.launch {
                             if (scribble.strokes.isNotEmpty()) {
                                 delay(LETTER_TIMEOUT_MILLIS)
-                                currentOnScribble(scribble.strokes.map { it.toList() })
+                                currentOnScribble(scribble.strokes.map { it.points })
                                 scribble.clear()
                             }
                             delay(LATE_TAP_MILLIS)
@@ -195,8 +182,8 @@ private suspend fun AwaitPointerEventScope.drawStroke(
             if (change.isConsumed) return false
 
             if (change.positionChanged()) {
-                change.historical.forEach { scribble.lineTo(it.position) }
-                scribble.lineTo(change.position)
+                change.historical.forEach { scribble.lineTo(it.position, it.uptimeMillis) }
+                scribble.lineTo(change.position, change.uptimeMillis)
             }
             isDown = change.pressed
         }
