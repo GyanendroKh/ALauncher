@@ -38,8 +38,8 @@ private data object Settings : NavKey
 
 private data object HiddenApps : NavKey
 
-private const val HOME_SCRIM = 0.25f
-private const val LIST_SCRIM = 0.6f
+private const val HOME_SCRIM = 0.4f
+private const val LIST_SCRIM = 0.85f
 
 @Composable
 fun Navigation(viewModel: AppsViewModel) {

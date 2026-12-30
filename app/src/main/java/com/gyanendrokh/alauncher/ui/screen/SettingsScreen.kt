@@ -235,8 +235,7 @@ private fun TitleAndSummary(title: String, summary: String, modifier: Modifier =
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary
+            style = MaterialTheme.typography.titleLarge
         )
         Text(
             text = summary,

@@ -100,7 +100,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
             .semantics { heading() },
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
 

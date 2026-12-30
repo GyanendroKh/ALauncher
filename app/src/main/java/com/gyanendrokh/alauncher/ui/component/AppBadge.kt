@@ -41,7 +41,10 @@ fun AppBadge(app: AppEntity, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clearAndSetSemantics { contentDescription = description }
-            .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+            // The outline makes it stand out from white icons.
+            .background(MaterialTheme.colorScheme.onPrimary, CircleShape)
+            .padding(1.5.dp)
+            .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
             .background(MaterialTheme.colorScheme.primary, CircleShape)
             .padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center
