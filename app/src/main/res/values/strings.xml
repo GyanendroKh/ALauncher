@@ -55,5 +55,16 @@
     <string name="show_badges_summary">Show the number of notifications on the icons of apps</string>
     <string name="permission_needed">Allow the permission here to use this</string>
     <string name="hidden_apps">Hidden apps</string>
-    <string name="hidden_apps_summary">Selected apps don\'t show up on the home screen or in the list of apps. Touch and hold an app to open it.</string>
+    <string name="hide_apps_summary">Choose apps to leave out of the home screen and the list of apps</string>
+
+    <plurals name="hidden_apps_count">
+        <item quantity="one">%1$d app is hidden</item>
+        <item quantity="other">%1$d apps are hidden</item>
+    </plurals>
+
+    <!-- Hidden apps -->
+    <string name="hidden_apps_summary">Hidden apps don\'t show up on the home screen or in the list of apps. Touch and hold an app to open it.</string>
+    <string name="hidden_apps_section">Hidden</string>
+    <string name="no_hidden_apps">No apps are hidden</string>
+    <string name="visible_apps_section">Other apps</string>
 </resources>

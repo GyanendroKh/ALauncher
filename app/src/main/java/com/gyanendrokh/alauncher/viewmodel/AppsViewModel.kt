@@ -58,6 +58,12 @@ data class DrawerState(
     val apps: List<AppEntity> = emptyList()
 )
 
+/** Every installed app, by whether the user has hidden it. */
+data class HiddenAppsState(
+    val hidden: List<AppEntity> = emptyList(),
+    val visible: List<AppEntity> = emptyList()
+)
+
 private data class UsageSnapshot(val byKey: Map<String, AppUsage>, val now: Long)
 
 class AppsViewModel(application: Application) : AndroidViewModel(application) {
@@ -82,10 +88,13 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     /** Asks the UI to go back to the home screen. */
     val resetEvents: SharedFlow<Unit> = _resetEvents.asSharedFlow()
 
-    /** Every installed app, including the hidden ones. */
-    val apps: StateFlow<List<AppEntity>> = repository.apps.filterNotNull().state(emptyList())
-
-    val hiddenPackages: StateFlow<Set<String>> = preferences.hiddenPackages
+    // Always up to date, so that the settings don't show for a moment that no app is hidden.
+    val hiddenAppsState: StateFlow<HiddenAppsState> = combine(
+        repository.apps.filterNotNull(), preferences.hiddenPackages
+    ) { apps, hiddenPackages ->
+        val (hidden, visible) = apps.partition { it.packageName in hiddenPackages }
+        HiddenAppsState(hidden, visible)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, HiddenAppsState())
 
     private val visibleApps: StateFlow<List<AppEntity>?> =
         combine(repository.apps, preferences.hiddenPackages) { apps, hidden ->

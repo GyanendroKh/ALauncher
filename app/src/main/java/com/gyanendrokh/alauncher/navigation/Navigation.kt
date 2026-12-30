@@ -27,6 +27,7 @@ import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.ui.component.AppDragHost
 import com.gyanendrokh.alauncher.ui.component.AppDragState
 import com.gyanendrokh.alauncher.ui.component.LocalNotificationCounts
+import com.gyanendrokh.alauncher.ui.screen.HiddenAppsScreen
 import com.gyanendrokh.alauncher.ui.screen.MainScreen
 import com.gyanendrokh.alauncher.ui.screen.SettingsScreen
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
@@ -34,6 +35,8 @@ import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 private data object Main : NavKey
 
 private data object Settings : NavKey
+
+private data object HiddenApps : NavKey
 
 private const val HOME_SCRIM = 0.25f
 private const val LIST_SCRIM = 0.6f
@@ -108,7 +111,20 @@ fun Navigation(viewModel: AppsViewModel) {
                 }
 
                 entry<Settings> {
-                    SettingsScreen(viewModel = viewModel, onOpenApp = openApp)
+                    SettingsScreen(
+                        viewModel = viewModel,
+                        onHiddenAppsClick = dropUnlessResumed { backStack.add(HiddenApps) }
+                    )
+                }
+
+                entry<HiddenApps> {
+                    val state by viewModel.hiddenAppsState.collectAsStateWithLifecycle()
+
+                    HiddenAppsScreen(
+                        state = state,
+                        onHiddenChange = viewModel::setHidden,
+                        onOpenApp = openApp
+                    )
                 }
             }
         )
