@@ -175,27 +175,33 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
             userManager.userProfiles
         }
 
-    private fun queryApps(): List<AppEntity> = profiles
-        .flatMap { user ->
-            val userSerial = userManager.getSerialNumberForUser(user)
+    private fun queryApps(): List<AppEntity> {
+        val keywords = AppKeywords(context.packageManager)
 
-            launcherApps.getActivityList(null, user).map { info ->
-                val packageName = info.componentName.packageName
+        return profiles
+            .flatMap { user ->
+                val userSerial = userManager.getSerialNumberForUser(user)
 
-                AppEntity(
-                    label = info.label.toString(),
-                    packageName = packageName,
-                    activityName = info.componentName.className,
-                    userSerial = userSerial,
-                    isSystemApp = info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                    iconVersion = iconVersions[packageName] ?: 0
-                )
+                launcherApps.getActivityList(null, user).map { info ->
+                    val packageName = info.componentName.packageName
+                    val flags = info.applicationInfo.flags
+
+                    AppEntity(
+                        label = info.label.toString(),
+                        packageName = packageName,
+                        activityName = info.componentName.className,
+                        userSerial = userSerial,
+                        isSystemApp = flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                        iconVersion = iconVersions[packageName] ?: 0,
+                        keywords = keywords.of(info.applicationInfo)
+                    )
+                }
             }
-        }
-        .filter { it.packageName != context.packageName }
-        // Some packages have several launcher activities that look the same to the user.
-        .distinctBy { Triple(it.packageName, it.label, it.userSerial) }
-        .sortedBy { it.label.lowercase() }
+            .filter { it.packageName != context.packageName }
+            // Some packages have several launcher activities that look the same to the user.
+            .distinctBy { Triple(it.packageName, it.label, it.userSerial) }
+            .sortedBy { it.label.lowercase() }
+    }
 
     private fun changed(vararg packageNames: String) {
         packageNames.forEach { iconVersions[it] = (iconVersions[it] ?: 0) + 1 }

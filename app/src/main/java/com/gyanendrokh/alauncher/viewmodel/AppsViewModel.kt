@@ -208,7 +208,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         keys?.mapNotNull { key -> apps.find { it.key == key } } ?: repository.defaultDock(apps)
 
     // A drawn letter is an initial. Matching it anywhere in a label would find almost every app.
-    private fun List<AppEntity>.scribbleSearch(query: String) = search(query, MatchQuality.Initials)
+    private fun List<AppEntity>.scribbleSearch(query: String) = search(query, MatchQuality.Keyword)
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)

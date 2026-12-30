@@ -54,6 +54,20 @@ class AppSearchTest {
     }
 
     @Test
+    fun `apps are also found by what they are for`() {
+        val spotify = AppEntity("Spotify", "spotify", "", keywords = setOf("music", "audio"))
+        val apps = listOf(spotify) + apps("Album", "YT Music", "Maps")
+
+        fun labels(query: String) = apps.search(query).map { it.label }
+
+        assertEquals(listOf("YT Music", "Spotify"), labels("mus"))
+        assertEquals(listOf("Maps", "YT Music", "Spotify", "Album"), labels("m"))
+        assertEquals(listOf("Spotify"), labels("spot"))
+        // Unlike a label, a keyword has to start with the query.
+        assertEquals(listOf("YT Music"), labels("usi"))
+    }
+
+    @Test
     fun `matches that are too weak are left out`() {
         val result = apps("Gmail", "Maps").search("m", worst = MatchQuality.Initials)
 
