@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,12 +29,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,8 +68,8 @@ private const val MAX_EXTRA_SPACE = 0.5f
 private val MaxShift = 36.dp
 
 // The letters are on top of the app icons then, which are dimmed up to this far from the edge.
-private val ScrimWidth = 120.dp
-private const val SCRIM_ALPHA = 0.85f
+private val ScrimWidth = 80.dp
+private const val SCRIM_ALPHA = 0.6f
 
 // How bright the letters are that are not near the current one.
 private const val MIN_ALPHA = 0.6f
@@ -249,6 +252,14 @@ private fun Letter(letter: Char, emphasis: Float, shift: Dp, modifier: Modifier 
         },
         contentAlignment = Alignment.Center
     ) {
-        Text(text = letter.toString(), fontSize = 11.sp, lineHeight = 11.sp)
+        Text(
+            text = letter.toString(),
+            fontSize = 11.sp,
+            lineHeight = 11.sp,
+            // Makes it stand out from white icons.
+            style = LocalTextStyle.current.copy(
+                shadow = Shadow(blurRadius = with(LocalDensity.current) { 3.dp.toPx() })
+            )
+        )
     }
 }
