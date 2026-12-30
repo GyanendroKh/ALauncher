@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.ui.component.AppIcon
+import com.gyanendrokh.alauncher.util.changeWallpaper
 import com.gyanendrokh.alauncher.util.defaultLauncherIntent
 import com.gyanendrokh.alauncher.util.isDefaultLauncher
 import com.gyanendrokh.alauncher.util.openOwnAppInfo
@@ -96,6 +97,18 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
                     summary = stringResource(R.string.set_default_launcher_summary)
                 )
             }
+        }
+
+        item(contentType = "action") {
+            TitleAndSummary(
+                modifier = Modifier.clickable {
+                    if (!context.changeWallpaper()) {
+                        Toast.makeText(context, R.string.no_wallpapers, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                title = stringResource(R.string.change_wallpaper),
+                summary = stringResource(R.string.change_wallpaper_summary)
+            )
         }
 
         item(contentType = "switch") {

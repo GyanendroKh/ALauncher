@@ -114,6 +114,9 @@ private fun mainIntent(category: String) =
     Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+/** Lets the user pick one of the apps that can change the wallpaper, if there are several. */
+fun Context.changeWallpaper(): Boolean = tryStartActivity(Intent(Intent.ACTION_SET_WALLPAPER))
+
 /** Where the user can grant permissions that this app can't ask for anymore. */
 fun Context.openOwnAppInfo(): Boolean = tryStartActivity(
     Intent(

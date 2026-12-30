@@ -39,6 +39,9 @@
     <!-- Settings -->
     <string name="set_default_launcher">Set as default launcher</string>
     <string name="set_default_launcher_summary">Open this launcher with the home button</string>
+    <string name="change_wallpaper">Change wallpaper</string>
+    <string name="change_wallpaper_summary">Choose the picture behind the launcher</string>
+    <string name="no_wallpapers">No app to change the wallpaper is installed</string>
     <string name="search_contacts">Search contacts</string>
     <string name="search_contacts_summary">Draw letters to find people to call or text</string>
     <string name="show_events">Show the next event</string>
