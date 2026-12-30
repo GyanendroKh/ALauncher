@@ -16,14 +16,19 @@ import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.data.AppRepository
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppExtras
+import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.ui.component.AppActions
+import com.gyanendrokh.alauncher.ui.component.ContactActions
 import com.gyanendrokh.alauncher.ui.page.AppsPage
 import com.gyanendrokh.alauncher.ui.page.HomePage
+import com.gyanendrokh.alauncher.util.dial
 import com.gyanendrokh.alauncher.util.openAppStore
 import com.gyanendrokh.alauncher.util.openCalendar
 import com.gyanendrokh.alauncher.util.openClock
+import com.gyanendrokh.alauncher.util.openContact
 import com.gyanendrokh.alauncher.util.searchWeb
 import com.gyanendrokh.alauncher.util.storePageIntent
+import com.gyanendrokh.alauncher.util.text
 import com.gyanendrokh.alauncher.util.tryStartActivity
 import com.gyanendrokh.alauncher.util.uninstall
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
@@ -73,6 +78,22 @@ fun MainScreen(
         )
     }
 
+    val contactActions = remember(context, resources, viewModel) {
+        fun contact(contact: Contact, isUse: Boolean, start: Context.(Contact) -> Boolean) {
+            if (!context.start(contact)) {
+                context.toast(resources.getString(R.string.unable_to_open, contact.name))
+            } else if (isUse) {
+                viewModel.onContactUsed(contact)
+            }
+        }
+
+        ContactActions(
+            call = { contact(it, isUse = true, Context::dial) },
+            text = { contact(it, isUse = true, Context::text) },
+            open = { contact(it, isUse = false, Context::openContact) }
+        )
+    }
+
     // The handler that is enabled last wins, so these are sorted by increasing priority.
     BackHandler(enabled = pagerState.currentPage != 0) {
         scope.launch { pagerState.animateScrollToPage(0) }
@@ -92,6 +113,7 @@ fun MainScreen(
                 state = home,
                 dock = dock,
                 actions = actions,
+                contactActions = contactActions,
                 onScribble = viewModel::onScribble,
                 onClearQuery = viewModel::clearHomeQuery,
                 onWebSearch = { query ->

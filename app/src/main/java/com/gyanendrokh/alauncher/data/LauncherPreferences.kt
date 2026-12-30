@@ -24,6 +24,11 @@ class LauncherPreferences(context: Context) {
     private val _scribbleLearned = MutableStateFlow(apps.getBoolean(SCRIBBLE_LEARNED, false))
     val scribbleLearned: StateFlow<Boolean> = _scribbleLearned.asStateFlow()
 
+    /** Whether contacts are searched. Only has an effect together with the permission. */
+    private val _searchContacts = MutableStateFlow(apps.getBoolean(SEARCH_CONTACTS, false))
+    val searchContacts: StateFlow<Boolean> = _searchContacts.asStateFlow()
+
+    /** By the keys of the apps and contacts. */
     var usage: Map<String, AppUsage> = launches.all
         .mapNotNull { (key, value) -> (value as? String)?.let(AppUsage::parse)?.let { key to it } }
         .toMap()
@@ -48,6 +53,11 @@ class LauncherPreferences(context: Context) {
         apps.edit { putBoolean(SCRIBBLE_LEARNED, true) }
     }
 
+    fun setSearchContacts(enabled: Boolean) {
+        _searchContacts.value = enabled
+        apps.edit { putBoolean(SEARCH_CONTACTS, enabled) }
+    }
+
     fun recordLaunch(key: String, now: Long = System.currentTimeMillis()) {
         val updated = (usage[key] ?: AppUsage.None).launchedAt(now, timeOfWeek(now))
 
@@ -62,6 +72,7 @@ class LauncherPreferences(context: Context) {
         const val HIDDEN_APPS = "HIDDEN_APPS"
         const val DOCK_APPS = "DOCK_APPS"
         const val SCRIBBLE_LEARNED = "SCRIBBLE_LEARNED"
+        const val SEARCH_CONTACTS = "SEARCH_CONTACTS"
         const val SEPARATOR = ";"
     }
 }

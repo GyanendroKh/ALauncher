@@ -116,7 +116,7 @@ class AppUsageTest {
             evening.key to launches(9, timeOfWeek = 20f)
         )
 
-        fun sortedAt(timeOfWeek: Float) = apps.sortedByUsage(usage, now = 0, timeOfWeek)
+        fun sortedAt(timeOfWeek: Float) = apps.sortedByUsage(usage, now = 0, timeOfWeek) { it.key }
 
         assertEquals(listOf(morning, evening, a, unused), sortedAt(8.5f))
         assertEquals(listOf(evening, morning, a, unused), sortedAt(20.5f))

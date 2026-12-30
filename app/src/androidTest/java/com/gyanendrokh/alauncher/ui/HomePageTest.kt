@@ -21,8 +21,10 @@ import androidx.compose.ui.test.performTouchInput
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppExtras
 import com.gyanendrokh.alauncher.model.AppShortcut
+import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
+import com.gyanendrokh.alauncher.ui.component.ContactActions
 import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.viewmodel.HomeState
 import org.junit.Assert.assertEquals
@@ -42,20 +44,27 @@ class HomePageTest {
     private fun setContent(
         apps: List<AppEntity>,
         dock: List<AppEntity> = emptyList(),
-        query: String = ""
+        query: String = "",
+        contacts: List<Contact> = emptyList()
     ) {
-        composeRule.setContent { Home(apps, dock, query) }
+        composeRule.setContent { Home(apps, dock, query, contacts) }
     }
 
     @Composable
     private fun Home(
         apps: List<AppEntity>,
         dock: List<AppEntity> = emptyList(),
-        query: String = ""
+        query: String = "",
+        contacts: List<Contact> = emptyList()
     ) {
         LauncherTheme {
             HomePage(
-                state = HomeState(isLoading = false, query = query, apps = apps),
+                state = HomeState(
+                    isLoading = false,
+                    query = query,
+                    apps = apps,
+                    contacts = contacts
+                ),
                 dock = dock,
                 actions = AppActions(
                     open = { opened += it.label },
@@ -63,6 +72,11 @@ class HomePageTest {
                         AppExtras(shortcuts = listOf(AppShortcut("tab", "New tab", icon = null)))
                     },
                     openShortcut = { app, shortcut -> opened += "${app.label}: ${shortcut.label}" }
+                ),
+                contactActions = ContactActions(
+                    call = { opened += "call ${it.name}" },
+                    text = { opened += "text ${it.name}" },
+                    open = { opened += "contact ${it.name}" }
                 ),
                 onScribble = { scribbles += it },
                 onClearQuery = {},
@@ -99,6 +113,20 @@ class HomePageTest {
         composeRule.onNodeWithText("Search the web for \"RAIN\"").performClick()
 
         composeRule.runOnIdle { assertEquals(listOf("web: RAIN"), opened) }
+    }
+
+    @Test
+    fun contactsCanBeCalledTextedAndOpened() {
+        val contact = Contact(id = 1, lookupKey = "ada", name = "Ada", number = "555 0100")
+        setContent(apps = emptyList(), query = "A", contacts = listOf(contact))
+
+        composeRule.onNodeWithText("Ada").performClick()
+        composeRule.onNodeWithContentDescription("Text Ada").performClick()
+        composeRule.onNodeWithText("Ada").performTouchInput { longClick() }
+
+        composeRule.runOnIdle {
+            assertEquals(listOf("call Ada", "text Ada", "contact Ada"), opened)
+        }
     }
 
     @Test

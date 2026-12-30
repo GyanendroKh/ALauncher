@@ -1,6 +1,5 @@
 package com.gyanendrokh.alauncher.data
 
-import com.gyanendrokh.alauncher.model.AppEntity
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.abs
@@ -24,8 +23,8 @@ private const val OTHER_DAY_WEIGHT = 0.3
 private const val MIN_HOUR_SCORE = 0.01
 
 /**
- * How much an app is used: one point per launch, where a point loses half of its value every
- * [HALF_LIFE_MILLIS]. Recent habits therefore outweigh old ones.
+ * How much an app or a contact is used: one point per launch, where a point loses half of its value
+ * every [HALF_LIFE_MILLIS]. Recent habits therefore outweigh old ones.
  *
  * @param score all points
  * @param hours the points per hour of the week (0 to 167, starting on Monday), in the local time of
@@ -140,18 +139,19 @@ private fun similarity(time: Float, launch: Float): Double {
 private fun isWeekend(day: Int) = day >= 5
 
 /**
- * Sorts by usage around [timeOfWeek], most used first. The apps that aren't used around that time
- * follow, sorted by usage at any time. Apps that were never launched keep their order at the end.
+ * Sorts by usage around [timeOfWeek], most used first. The items that aren't used around that time
+ * follow, sorted by usage at any time. Those that were never used keep their order at the end.
  */
-fun List<AppEntity>.sortedByUsage(
+fun <T> List<T>.sortedByUsage(
     usage: Map<String, AppUsage>,
     now: Long,
-    timeOfWeek: Float
-): List<AppEntity> =
-    map { app ->
-        val appUsage = usage[app.key] ?: AppUsage.None
-        Triple(app, appUsage.scoreAround(timeOfWeek, now), appUsage.scoreAt(now))
+    timeOfWeek: Float,
+    key: (T) -> String
+): List<T> =
+    map { item ->
+        val itemUsage = usage[key(item)] ?: AppUsage.None
+        Triple(item, itemUsage.scoreAround(timeOfWeek, now), itemUsage.scoreAt(now))
     }
-        .sortedWith(compareByDescending<Triple<AppEntity, Double, Double>> { it.second }
+        .sortedWith(compareByDescending<Triple<T, Double, Double>> { it.second }
             .thenByDescending { it.third })
         .map { it.first }

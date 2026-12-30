@@ -1,10 +1,14 @@
 package com.gyanendrokh.alauncher
 
+import android.Manifest
 import android.app.Application
+import android.provider.ContactsContract
 import android.util.Log
 import com.gyanendrokh.alauncher.data.AppRepository
+import com.gyanendrokh.alauncher.data.ContentList
 import com.gyanendrokh.alauncher.data.IconLoader
 import com.gyanendrokh.alauncher.data.LauncherPreferences
+import com.gyanendrokh.alauncher.data.queryContacts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +22,17 @@ class LauncherApplication : Application() {
     val preferences by lazy { LauncherPreferences(this) }
     val appRepository by lazy { AppRepository(this, scope) }
     val iconLoader by lazy { IconLoader(this, appRepository) }
+
+    val contacts by lazy {
+        ContentList(
+            context = this,
+            scope = scope,
+            enabled = preferences.searchContacts,
+            permission = Manifest.permission.READ_CONTACTS,
+            uri = ContactsContract.Contacts.CONTENT_URI,
+            query = ::queryContacts
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()

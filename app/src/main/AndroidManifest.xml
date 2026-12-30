@@ -5,6 +5,9 @@
     <!-- Uninstalling from the app menu. The system still asks the user to confirm. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Finding contacts by drawing letters. Only asked for when the user turns it on. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <!-- Makes every app with a launcher icon visible, which is all a launcher needs. -->
     <queries>
         <intent>

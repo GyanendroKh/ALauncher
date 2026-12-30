@@ -8,15 +8,18 @@ import com.gyanendrokh.alauncher.LauncherApplication
 import com.gyanendrokh.alauncher.data.AppRepository
 import com.gyanendrokh.alauncher.data.AppUsage
 import com.gyanendrokh.alauncher.data.MatchQuality
+import com.gyanendrokh.alauncher.data.bestMatches
 import com.gyanendrokh.alauncher.data.search
 import com.gyanendrokh.alauncher.data.sortedByUsage
 import com.gyanendrokh.alauncher.data.timeOfWeek
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppShortcut
+import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.recognition.HorizontalLine
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
 import com.gyanendrokh.alauncher.recognition.chooseLetter
 import com.gyanendrokh.alauncher.recognition.recognizeHorizontalLine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -28,8 +31,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HomeState(
     val isLoading: Boolean = true,
@@ -37,6 +43,8 @@ data class HomeState(
     val query: String = "",
     /** The apps matching [query], or the ones outside of the dock that are used around this time. */
     val apps: List<AppEntity> = emptyList(),
+    /** The contacts matching [query], if the user wants to find them. */
+    val contacts: List<Contact> = emptyList(),
     val showHint: Boolean = false
 )
 
@@ -46,12 +54,13 @@ data class DrawerState(
     val apps: List<AppEntity> = emptyList()
 )
 
-private data class UsageSnapshot(val apps: Map<String, AppUsage>, val now: Long)
+private data class UsageSnapshot(val byKey: Map<String, AppUsage>, val now: Long)
 
 class AppsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = (application as LauncherApplication).appRepository
     private val preferences = (application as LauncherApplication).preferences
+    private val contacts = (application as LauncherApplication).contacts
     private val recognizer = LetterRecognizer(application)
 
     // Only updated when the launcher is left or shown again. The apps would otherwise change places
@@ -82,19 +91,27 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         repository.apps.filterNotNull(), preferences.dock
     ) { apps, keys -> dockApps(apps, keys) }.state(emptyList())
 
+    private val appsByUsage: Flow<List<AppEntity>?> =
+        combine(visibleApps, usage) { apps, usage -> apps?.sortedByUsage(usage) { it.key } }
+
+    private val contactsByUsage: Flow<List<Contact>> =
+        combine(contacts.items, usage) { contacts, usage -> contacts.sortedByUsage(usage) { it.key } }
+
     val homeState: StateFlow<HomeState> = combine(
-        visibleApps, dock, usage, homeQuery, preferences.scribbleLearned
-    ) { apps, dock, usage, query, scribbleLearned ->
+        appsByUsage, contactsByUsage, dock, homeQuery, preferences.scribbleLearned
+    ) { apps, contacts, dock, query, scribbleLearned ->
         if (apps == null) return@combine HomeState()
 
-        val byUsage = apps.sortedByUsage(usage.apps, usage.now, timeOfWeek(usage.now))
         HomeState(
             isLoading = false,
             query = query,
-            apps = if (query.isEmpty()) byUsage - dock.toSet() else byUsage.scribbleSearch(query),
+            apps = if (query.isEmpty()) apps - dock.toSet() else apps.scribbleSearch(query),
+            contacts = contacts.search(query),
             showHint = !scribbleLearned
         )
-    }.state(HomeState())
+    }.flowOn(Dispatchers.Default).state(HomeState())
+
+    val searchContacts: StateFlow<Boolean> = preferences.searchContacts
 
     val drawerState: StateFlow<DrawerState> = combine(visibleApps, drawerQuery) { apps, query ->
         if (apps == null) return@combine DrawerState()
@@ -123,6 +140,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         // Other apps may be used at this time than when the launcher was left.
         usage.value = currentUsage()
         repository.refresh()
+        contacts.refreshIfMissing()
     }
 
     /**
@@ -141,24 +159,26 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val probabilities = recognizer.recognize(strokes) ?: return@launch
             val apps = visibleApps.value ?: return@launch
+            val contacts = contacts.items.value
             val query = homeQuery.value
 
-            val letter = chooseLetter(probabilities, query) {
-                apps.scribbleSearch(it).isNotEmpty()
+            val letter = withContext(Dispatchers.Default) {
+                chooseLetter(probabilities, query) {
+                    apps.scribbleSearch(it).isNotEmpty() || contacts.search(it).isNotEmpty()
+                }
             } ?: return@launch
 
-            homeQuery.value = query + letter
-            preferences.setScribbleLearned()
+            // Fails when the letters were deleted in the meantime.
+            if (homeQuery.compareAndSet(query, query + letter)) preferences.setScribbleLearned()
         }
     }
 
     private fun addSpace() {
-        val query = homeQuery.value
-        if (query.isNotEmpty() && !query.endsWith(' ')) homeQuery.value = "$query "
+        homeQuery.update { if (it.isEmpty() || it.endsWith(' ')) it else "$it " }
     }
 
     fun removeLastLetter() {
-        homeQuery.value = homeQuery.value.dropLast(1)
+        homeQuery.update { it.dropLast(1) }
     }
 
     fun clearHomeQuery() {
@@ -175,6 +195,11 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         if (launched) preferences.recordLaunch(app.key)
         return launched
     }
+
+    /** Call when a contact was called or texted. */
+    fun onContactUsed(contact: Contact) = preferences.recordLaunch(contact.key)
+
+    fun setSearchContacts(enabled: Boolean) = preferences.setSearchContacts(enabled)
 
     suspend fun loadShortcuts(app: AppEntity): List<AppShortcut> = repository.loadShortcuts(app)
 
@@ -209,6 +234,12 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
 
     // A drawn letter is an initial. Matching it anywhere in a label would find almost every app.
     private fun List<AppEntity>.scribbleSearch(query: String) = search(query, MatchQuality.Keyword)
+
+    private fun List<Contact>.search(query: String) =
+        bestMatches(MatchQuality.Initials) { it.searchable.match(query) }
+
+    private fun <T> List<T>.sortedByUsage(usage: UsageSnapshot, key: (T) -> String) =
+        sortedByUsage(usage.byKey, usage.now, timeOfWeek(usage.now), key)
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)

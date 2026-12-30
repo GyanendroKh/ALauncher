@@ -40,6 +40,8 @@ import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppItem
 import com.gyanendrokh.alauncher.ui.component.BottomBar
 import com.gyanendrokh.alauncher.ui.component.ClockWidget
+import com.gyanendrokh.alauncher.ui.component.ContactActions
+import com.gyanendrokh.alauncher.ui.component.ContactItem
 import com.gyanendrokh.alauncher.ui.component.ScribblePad
 import com.gyanendrokh.alauncher.ui.component.WebSearchItem
 import com.gyanendrokh.alauncher.viewmodel.HomeState
@@ -56,6 +58,7 @@ fun HomePage(
     state: HomeState,
     dock: List<AppEntity>,
     actions: AppActions,
+    contactActions: ContactActions,
     onScribble: (strokes: List<List<Offset>>) -> Unit,
     onClearQuery: () -> Unit,
     onWebSearch: (query: String) -> Unit,
@@ -85,6 +88,7 @@ fun HomePage(
                 AppsPad(
                     state = state,
                     actions = actions,
+                    contactActions = contactActions,
                     onScribble = onScribble,
                     onWebSearch = onWebSearch,
                     modifier = Modifier
@@ -100,6 +104,7 @@ fun HomePage(
             AppsPad(
                 state = state,
                 actions = actions,
+                contactActions = contactActions,
                 onScribble = onScribble,
                 onWebSearch = onWebSearch,
                 modifier = Modifier
@@ -124,6 +129,7 @@ fun HomePage(
 private fun AppsPad(
     state: HomeState,
     actions: AppActions,
+    contactActions: ContactActions,
     onScribble: (strokes: List<List<Offset>>) -> Unit,
     onWebSearch: (query: String) -> Unit,
     modifier: Modifier = Modifier
@@ -153,10 +159,14 @@ private fun AppsPad(
                         Arrangement.Top
                     }
                 ) {
-                    homeRows(state.query, state.apps, count).forEach { row ->
+                    homeRows(state.query, state.apps, state.contacts, count).forEach { row ->
                         when (row) {
                             is HomeRow.App -> key(row.app.key) {
                                 AppItem(app = row.app, actions = actions)
+                            }
+
+                            is HomeRow.Person -> key(row.contact.key) {
+                                ContactItem(contact = row.contact, actions = contactActions)
                             }
 
                             is HomeRow.Web -> WebSearchItem(
@@ -217,6 +227,7 @@ private fun HomePagePreview() {
             state = HomeState(isLoading = false, query = "C", apps = apps),
             dock = apps,
             actions = AppActions(),
+            contactActions = ContactActions(),
             onScribble = {},
             onClearQuery = {},
             onWebSearch = {},

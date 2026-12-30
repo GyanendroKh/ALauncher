@@ -12,10 +12,12 @@ import android.os.Build
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.Contact
 
 fun Context.tryStartActivity(intent: Intent): Boolean = try {
     startActivity(intent)
@@ -50,6 +52,20 @@ fun Context.storePageIntent(app: AppEntity): Intent? {
         .takeIf { it.resolveActivity(packageManager) != null }
 }
 
+/** Opens the phone app, where the user can still decide not to call. */
+fun Context.dial(contact: Contact): Boolean =
+    tryStartActivity(newTaskIntent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null)))
+
+fun Context.text(contact: Contact): Boolean = tryStartActivity(
+    newTaskIntent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", contact.number, null))
+)
+
+fun Context.openContact(contact: Contact): Boolean = tryStartActivity(
+    newTaskIntent(
+        Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(contact.id, contact.lookupKey)
+    )
+)
+
 /** Uses the search app, or else the browser. */
 fun Context.searchWeb(query: String): Boolean =
     tryStartActivity(
@@ -57,12 +73,12 @@ fun Context.searchWeb(query: String): Boolean =
             .putExtra(SearchManager.QUERY, query)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     ) || tryStartActivity(
-        Intent(
+        newTaskIntent(
             Intent.ACTION_VIEW,
             "https://www.google.com/search".toUri().buildUpon()
                 .appendQueryParameter("q", query)
                 .build()
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     )
 
 fun Context.openCalendar(): Boolean = tryStartActivity(mainIntent(Intent.CATEGORY_APP_CALENDAR))
@@ -78,9 +94,19 @@ fun Context.openClock(): Boolean {
     return intent != null && tryStartActivity(intent)
 }
 
+private fun newTaskIntent(action: String, uri: Uri) =
+    Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 private fun mainIntent(category: String) =
     Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Where the user can grant permissions that this app can't ask for anymore. */
+fun Context.openOwnAppInfo(): Boolean = tryStartActivity(
+    Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)
+    )
+)
 
 /** Asks the user to confirm. */
 fun Context.uninstall(app: AppEntity): Boolean {

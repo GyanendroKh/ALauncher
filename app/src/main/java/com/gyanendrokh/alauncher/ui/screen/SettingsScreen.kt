@@ -1,6 +1,11 @@
 package com.gyanendrokh.alauncher.ui.screen
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,9 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +42,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gyanendrokh.alauncher.R
@@ -42,6 +51,7 @@ import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.ui.component.AppIcon
 import com.gyanendrokh.alauncher.util.defaultLauncherIntent
 import com.gyanendrokh.alauncher.util.isDefaultLauncher
+import com.gyanendrokh.alauncher.util.openOwnAppInfo
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 
 @Composable
@@ -50,6 +60,8 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
 
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val hiddenPackages by viewModel.hiddenPackages.collectAsStateWithLifecycle()
+
+    val searchContacts by viewModel.searchContacts.collectAsStateWithLifecycle()
 
     var isDefaultLauncher by remember { mutableStateOf(context.isDefaultLauncher()) }
     LifecycleResumeEffect(context) {
@@ -85,6 +97,16 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
             }
         }
 
+        item(contentType = "switch") {
+            PermissionSwitch(
+                title = stringResource(R.string.search_contacts),
+                summary = stringResource(R.string.search_contacts_summary),
+                permission = Manifest.permission.READ_CONTACTS,
+                isEnabled = searchContacts,
+                onEnabledChange = viewModel::setSearchContacts
+            )
+        }
+
         item(contentType = "section") {
             TitleAndSummary(
                 modifier = Modifier.semantics { heading() },
@@ -101,6 +123,70 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
                 onOpen = { onOpenApp(app) }
             )
         }
+    }
+}
+
+/** Asks for [permission] when it is turned on. Without the permission, it is always off. */
+@Composable
+private fun PermissionSwitch(
+    title: String,
+    summary: String,
+    permission: String,
+    isEnabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+
+    fun isGranted() = ContextCompat.checkSelfPermission(context, permission) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun canExplain() =
+        activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+
+    var isGranted by remember { mutableStateOf(isGranted()) }
+    LifecycleResumeEffect(context) {
+        isGranted = isGranted()
+        onPauseOrDispose {}
+    }
+
+    var couldExplain by remember { mutableStateOf(false) }
+    val request = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        isGranted = granted
+
+        if (granted) {
+            onEnabledChange(true)
+        } else if (!couldExplain && !canExplain()) {
+            // The system doesn't ask again. Turns on when the user allows it in the settings.
+            onEnabledChange(true)
+            Toast.makeText(context, R.string.permission_needed, Toast.LENGTH_LONG).show()
+            context.openOwnAppInfo()
+        }
+    }
+
+    val isOn = isEnabled && isGranted
+    Row(
+        modifier = Modifier
+            .toggleable(
+                value = isOn,
+                role = Role.Switch,
+                onValueChange = { turnOn ->
+                    if (turnOn && !isGranted) {
+                        couldExplain = canExplain()
+                        request.launch(permission)
+                    } else {
+                        onEnabledChange(turnOn)
+                    }
+                }
+            )
+            .fillMaxWidth()
+            .padding(end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TitleAndSummary(title = title, summary = summary, modifier = Modifier.weight(1f))
+
+        // The whole row is the click target.
+        Switch(checked = isOn, onCheckedChange = null)
     }
 }
 
