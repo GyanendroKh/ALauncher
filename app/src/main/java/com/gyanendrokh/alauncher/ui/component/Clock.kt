@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
+import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,10 +33,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.gyanendrokh.alauncher.R
+import com.gyanendrokh.alauncher.model.CalendarEvent
+import com.gyanendrokh.alauncher.model.next
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -138,6 +142,45 @@ fun ClockWidget(
                 .size(45.dp)
         )
     }
+}
+
+/** Shows the next one of [events], or nothing when there is none soon. */
+@Composable
+fun NextEvent(
+    events: List<CalendarEvent>,
+    onClick: (CalendarEvent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val now = rememberCurrentTime()
+    val event = remember(events, now) { events.next(now) } ?: return
+
+    val time = remember(event, now, LocalConfiguration.current) {
+        val day = if (DateUtils.isToday(event.begin)) {
+            0
+        } else {
+            DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY
+        }
+        DateUtils.formatDateTime(context, event.begin, DateUtils.FORMAT_SHOW_TIME or day)
+    }
+
+    Text(
+        modifier = modifier
+            .clip(PressShape)
+            .clickable(
+                onClickLabel = stringResource(R.string.open_event),
+                onClick = { onClick(event) }
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        text = stringResource(
+            R.string.event_with_time,
+            time,
+            event.title.ifBlank { stringResource(R.string.untitled_event) }
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 @Composable

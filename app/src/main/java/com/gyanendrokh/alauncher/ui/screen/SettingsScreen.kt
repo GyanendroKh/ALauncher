@@ -62,6 +62,7 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
     val hiddenPackages by viewModel.hiddenPackages.collectAsStateWithLifecycle()
 
     val searchContacts by viewModel.searchContacts.collectAsStateWithLifecycle()
+    val showEvents by viewModel.showEvents.collectAsStateWithLifecycle()
 
     var isDefaultLauncher by remember { mutableStateOf(context.isDefaultLauncher()) }
     LifecycleResumeEffect(context) {
@@ -104,6 +105,16 @@ fun SettingsScreen(viewModel: AppsViewModel, onOpenApp: (AppEntity) -> Unit) {
                 permission = Manifest.permission.READ_CONTACTS,
                 isEnabled = searchContacts,
                 onEnabledChange = viewModel::setSearchContacts
+            )
+        }
+
+        item(contentType = "switch") {
+            PermissionSwitch(
+                title = stringResource(R.string.show_events),
+                summary = stringResource(R.string.show_events_summary),
+                permission = Manifest.permission.READ_CALENDAR,
+                isEnabled = showEvents,
+                onEnabledChange = viewModel::setShowEvents
             )
         }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppExtras
 import com.gyanendrokh.alauncher.model.AppShortcut
+import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
@@ -45,9 +46,10 @@ class HomePageTest {
         apps: List<AppEntity>,
         dock: List<AppEntity> = emptyList(),
         query: String = "",
-        contacts: List<Contact> = emptyList()
+        contacts: List<Contact> = emptyList(),
+        events: List<CalendarEvent> = emptyList()
     ) {
-        composeRule.setContent { Home(apps, dock, query, contacts) }
+        composeRule.setContent { Home(apps, dock, query, contacts, events) }
     }
 
     @Composable
@@ -55,7 +57,8 @@ class HomePageTest {
         apps: List<AppEntity>,
         dock: List<AppEntity> = emptyList(),
         query: String = "",
-        contacts: List<Contact> = emptyList()
+        contacts: List<Contact> = emptyList(),
+        events: List<CalendarEvent> = emptyList()
     ) {
         LauncherTheme {
             HomePage(
@@ -65,6 +68,7 @@ class HomePageTest {
                     apps = apps,
                     contacts = contacts
                 ),
+                events = events,
                 dock = dock,
                 actions = AppActions(
                     open = { opened += it.label },
@@ -83,7 +87,8 @@ class HomePageTest {
                 onWebSearch = { opened += "web: $it" },
                 onAppDrawerClick = {},
                 onTimeClick = { opened += "clock" },
-                onDateClick = { opened += "calendar" }
+                onDateClick = { opened += "calendar" },
+                onEventClick = { opened += it.title }
             )
         }
     }
@@ -142,6 +147,17 @@ class HomePageTest {
         }
 
         composeRule.runOnIdle { assertEquals(listOf("clock", "calendar"), opened) }
+    }
+
+    @Test
+    fun nextEventCanBeOpened() {
+        val now = System.currentTimeMillis()
+        val event = CalendarEvent(id = 1, title = "Standup", begin = now + 60_000, end = now + 120_000)
+        setContent(apps = emptyList(), events = listOf(event))
+
+        composeRule.onNodeWithText("Standup", substring = true).performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf("Standup"), opened) }
     }
 
     @Test

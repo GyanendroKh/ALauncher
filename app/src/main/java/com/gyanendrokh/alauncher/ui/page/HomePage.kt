@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.HomeRow
 import com.gyanendrokh.alauncher.model.homeRows
 import com.gyanendrokh.alauncher.theme.LauncherTheme
@@ -42,6 +43,7 @@ import com.gyanendrokh.alauncher.ui.component.BottomBar
 import com.gyanendrokh.alauncher.ui.component.ClockWidget
 import com.gyanendrokh.alauncher.ui.component.ContactActions
 import com.gyanendrokh.alauncher.ui.component.ContactItem
+import com.gyanendrokh.alauncher.ui.component.NextEvent
 import com.gyanendrokh.alauncher.ui.component.ScribblePad
 import com.gyanendrokh.alauncher.ui.component.WebSearchItem
 import com.gyanendrokh.alauncher.viewmodel.HomeState
@@ -56,6 +58,7 @@ private val SwipeStripWidth = 80.dp
 @Composable
 fun HomePage(
     state: HomeState,
+    events: List<CalendarEvent>,
     dock: List<AppEntity>,
     actions: AppActions,
     contactActions: ContactActions,
@@ -65,6 +68,7 @@ fun HomePage(
     onAppDrawerClick: () -> Unit,
     onTimeClick: () -> Unit,
     onDateClick: () -> Unit,
+    onEventClick: (CalendarEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // In landscape on a phone, the clock moves next to the apps to leave enough room for drawing.
@@ -82,7 +86,7 @@ fun HomePage(
             Row(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.weight(1f)) {
                     ClockWidget(onTimeClick = onTimeClick, onDateClick = onDateClick)
-                    QueryBar(state = state, onClear = onClearQuery)
+                    QueryBar(state, events, onClearQuery, onEventClick)
                 }
 
                 AppsPad(
@@ -99,7 +103,7 @@ fun HomePage(
         } else {
             ClockWidget(onTimeClick = onTimeClick, onDateClick = onDateClick)
 
-            QueryBar(state = state, onClear = onClearQuery)
+            QueryBar(state, events, onClearQuery, onEventClick)
 
             AppsPad(
                 state = state,
@@ -181,20 +185,30 @@ private fun AppsPad(
     }
 }
 
-/** Shows the letters drawn so far, or how to draw them. Always takes up the same space. */
+/**
+ * Shows the letters drawn so far, how to draw them, or the next event. Always takes up the same
+ * space.
+ */
 @Composable
-private fun QueryBar(state: HomeState, onClear: () -> Unit) {
+private fun QueryBar(
+    state: HomeState,
+    events: List<CalendarEvent>,
+    onClear: () -> Unit,
+    onEventClick: (CalendarEvent) -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .padding(start = 20.dp, end = 18.dp),
+            .padding(start = 12.dp, end = 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (state.query.isNotEmpty()) {
             Text(
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
                 // A space at the end would not be visible.
                 text = if (state.query.endsWith(' ')) "${state.query.trimEnd()}␣" else state.query,
                 style = MaterialTheme.typography.headlineLarge
@@ -207,10 +221,13 @@ private fun QueryBar(state: HomeState, onClear: () -> Unit) {
             }
         } else if (state.showHint && !state.isLoading) {
             Text(
+                modifier = Modifier.padding(start = 8.dp),
                 text = stringResource(R.string.scribble_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = LocalContentColor.current.copy(alpha = 0.7f)
             )
+        } else {
+            NextEvent(events = events, onClick = onEventClick)
         }
     }
 }
@@ -225,6 +242,7 @@ private fun HomePagePreview() {
     LauncherTheme {
         HomePage(
             state = HomeState(isLoading = false, query = "C", apps = apps),
+            events = emptyList(),
             dock = apps,
             actions = AppActions(),
             contactActions = ContactActions(),
@@ -233,7 +251,8 @@ private fun HomePagePreview() {
             onWebSearch = {},
             onAppDrawerClick = {},
             onTimeClick = {},
-            onDateClick = {}
+            onDateClick = {},
+            onEventClick = {}
         )
     }
 }

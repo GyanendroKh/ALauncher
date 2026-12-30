@@ -26,6 +26,7 @@ import com.gyanendrokh.alauncher.util.openAppStore
 import com.gyanendrokh.alauncher.util.openCalendar
 import com.gyanendrokh.alauncher.util.openClock
 import com.gyanendrokh.alauncher.util.openContact
+import com.gyanendrokh.alauncher.util.openEvent
 import com.gyanendrokh.alauncher.util.searchWeb
 import com.gyanendrokh.alauncher.util.storePageIntent
 import com.gyanendrokh.alauncher.util.text
@@ -51,6 +52,7 @@ fun MainScreen(
     val drawer by viewModel.drawerState.collectAsStateWithLifecycle()
     val drawerQuery by viewModel.drawerQuery.collectAsStateWithLifecycle()
     val dock by viewModel.dock.collectAsStateWithLifecycle()
+    val events by viewModel.calendarEvents.collectAsStateWithLifecycle()
 
     val actions = remember(context, resources, viewModel, onOpenApp, dock) {
         AppActions(
@@ -111,6 +113,7 @@ fun MainScreen(
         if (page == 0) {
             HomePage(
                 state = home,
+                events = events,
                 dock = dock,
                 actions = actions,
                 contactActions = contactActions,
@@ -123,7 +126,8 @@ fun MainScreen(
                 },
                 onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                 onTimeClick = { if (!context.openClock()) context.toast(resources.getString(R.string.no_clock)) },
-                onDateClick = { if (!context.openCalendar()) context.toast(resources.getString(R.string.no_calendar)) }
+                onDateClick = { if (!context.openCalendar()) context.toast(resources.getString(R.string.no_calendar)) },
+                onEventClick = { if (!context.openEvent(it)) context.toast(resources.getString(R.string.no_calendar)) }
             )
         } else {
             AppsPage(

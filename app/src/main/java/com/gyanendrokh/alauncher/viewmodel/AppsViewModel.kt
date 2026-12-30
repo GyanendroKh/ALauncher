@@ -14,6 +14,7 @@ import com.gyanendrokh.alauncher.data.sortedByUsage
 import com.gyanendrokh.alauncher.data.timeOfWeek
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppShortcut
+import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
 import com.gyanendrokh.alauncher.recognition.HorizontalLine
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
@@ -61,6 +62,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as LauncherApplication).appRepository
     private val preferences = (application as LauncherApplication).preferences
     private val contacts = (application as LauncherApplication).contacts
+    private val events = (application as LauncherApplication).events
     private val recognizer = LetterRecognizer(application)
 
     // Only updated when the launcher is left or shown again. The apps would otherwise change places
@@ -111,7 +113,11 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.flowOn(Dispatchers.Default).state(HomeState())
 
+    /** The events of the next days, if the user wants to see them. */
+    val calendarEvents: StateFlow<List<CalendarEvent>> = events.items
+
     val searchContacts: StateFlow<Boolean> = preferences.searchContacts
+    val showEvents: StateFlow<Boolean> = preferences.showEvents
 
     val drawerState: StateFlow<DrawerState> = combine(visibleApps, drawerQuery) { apps, query ->
         if (apps == null) return@combine DrawerState()
@@ -141,6 +147,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         usage.value = currentUsage()
         repository.refresh()
         contacts.refreshIfMissing()
+        // What is upcoming changes even when the calendar doesn't.
+        events.refresh()
     }
 
     /**
@@ -200,6 +208,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     fun onContactUsed(contact: Contact) = preferences.recordLaunch(contact.key)
 
     fun setSearchContacts(enabled: Boolean) = preferences.setSearchContacts(enabled)
+
+    fun setShowEvents(enabled: Boolean) = preferences.setShowEvents(enabled)
 
     suspend fun loadShortcuts(app: AppEntity): List<AppShortcut> = repository.loadShortcuts(app)
 

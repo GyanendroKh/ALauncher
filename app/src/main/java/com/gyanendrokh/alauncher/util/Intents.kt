@@ -3,6 +3,7 @@ package com.gyanendrokh.alauncher.util
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -12,11 +13,14 @@ import android.os.Build
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.CalendarContract.Events
 import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
 
 fun Context.tryStartActivity(intent: Intent): Boolean = try {
@@ -82,6 +86,15 @@ fun Context.searchWeb(query: String): Boolean =
     )
 
 fun Context.openCalendar(): Boolean = tryStartActivity(mainIntent(Intent.CATEGORY_APP_CALENDAR))
+
+fun Context.openEvent(event: CalendarEvent): Boolean = tryStartActivity(
+    newTaskIntent(
+        Intent.ACTION_VIEW, ContentUris.withAppendedId(Events.CONTENT_URI, event.id)
+    )
+        // An event that repeats would otherwise open at its first date.
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
+)
 
 /** There is no category for clocks. Opens the app that shows the alarms, the system's if possible. */
 fun Context.openClock(): Boolean {

@@ -8,6 +8,9 @@
     <!-- Finding contacts by drawing letters. Only asked for when the user turns it on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Showing the next event below the date. Only asked for when the user turns it on. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- Makes every app with a launcher icon visible, which is all a launcher needs. -->
     <queries>
         <intent>

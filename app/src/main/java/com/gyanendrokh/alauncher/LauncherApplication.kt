@@ -2,6 +2,7 @@ package com.gyanendrokh.alauncher
 
 import android.Manifest
 import android.app.Application
+import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.util.Log
 import com.gyanendrokh.alauncher.data.AppRepository
@@ -9,6 +10,7 @@ import com.gyanendrokh.alauncher.data.ContentList
 import com.gyanendrokh.alauncher.data.IconLoader
 import com.gyanendrokh.alauncher.data.LauncherPreferences
 import com.gyanendrokh.alauncher.data.queryContacts
+import com.gyanendrokh.alauncher.data.queryEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +33,16 @@ class LauncherApplication : Application() {
             permission = Manifest.permission.READ_CONTACTS,
             uri = ContactsContract.Contacts.CONTENT_URI,
             query = ::queryContacts
+        )
+    }
+    val events by lazy {
+        ContentList(
+            context = this,
+            scope = scope,
+            enabled = preferences.showEvents,
+            permission = Manifest.permission.READ_CALENDAR,
+            uri = CalendarContract.CONTENT_URI,
+            query = ::queryEvents
         )
     }
 
