@@ -21,6 +21,7 @@
     <!-- App menu -->
     <string name="app_menu">Options</string>
     <string name="app_info">App info</string>
+    <string name="store_page">Store page</string>
     <string name="add_to_dock">Add to dock</string>
     <string name="remove_from_dock">Remove from dock</string>
     <string name="hide_app">Hide</string>

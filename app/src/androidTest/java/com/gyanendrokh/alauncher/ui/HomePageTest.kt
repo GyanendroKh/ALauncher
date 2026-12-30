@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.AppExtras
+import com.gyanendrokh.alauncher.model.AppShortcut
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.page.HomePage
@@ -47,7 +49,13 @@ class HomePageTest {
             HomePage(
                 state = HomeState(isLoading = false, apps = apps),
                 dock = dock,
-                actions = AppActions(open = { opened += it.label }),
+                actions = AppActions(
+                    open = { opened += it.label },
+                    loadExtras = {
+                        AppExtras(shortcuts = listOf(AppShortcut("tab", "New tab", icon = null)))
+                    },
+                    openShortcut = { app, shortcut -> opened += "${app.label}: ${shortcut.label}" }
+                ),
                 onScribble = { scribbles += it },
                 onClearQuery = {},
                 onAppDrawerClick = {},
@@ -98,6 +106,18 @@ class HomePageTest {
 
         composeRule.onNodeWithText("App info").assertIsDisplayed()
         composeRule.onNodeWithText("Uninstall").assertIsDisplayed()
+    }
+
+    @Test
+    fun menuOpensShortcutsOfTheApp() {
+        setContent(apps = listOf(app("Browser")))
+
+        composeRule.onNodeWithText("Browser").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Store page").assertDoesNotExist()
+        composeRule.onNodeWithText("New tab").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf("Browser: New tab"), opened) }
+        composeRule.onNodeWithText("App info").assertDoesNotExist()
     }
 
     @Test

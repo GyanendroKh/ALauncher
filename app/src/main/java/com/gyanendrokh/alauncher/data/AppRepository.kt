@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -15,9 +16,14 @@ import android.os.UserManager
 import android.provider.Telephony
 import android.telecom.TelecomManager
 import android.util.Log
+import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.getSystemService
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.AppShortcut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -25,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /** The installed apps. Lives as long as the process, and follows installs, updates and removals. */
@@ -96,6 +103,52 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
         return launcherApps.resolveActivity(Intent().setComponent(app.component), user)
     }
 
+    /**
+     * The shortcuts that [app] declares, those that never change first. Empty unless this is the
+     * default launcher, others are not allowed to see them.
+     */
+    suspend fun loadShortcuts(app: AppEntity): List<AppShortcut> = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return@withContext emptyList()
+        val user = userManager.getUserForSerialNumber(app.userSerial)
+            ?: return@withContext emptyList()
+
+        try {
+            if (!launcherApps.hasShortcutHostPermission()) return@withContext emptyList()
+
+            val query = LauncherApps.ShortcutQuery()
+                .setActivity(app.component)
+                .setQueryFlags(
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                            LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC
+                )
+            val iconSize = context.resources.getDimensionPixelSize(R.dimen.shortcut_icon_size)
+
+            launcherApps.getShortcuts(query, user).orEmpty()
+                .filter { it.isEnabled }
+                .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank }))
+                .take(MAX_SHORTCUTS)
+                .map { shortcut ->
+                    AppShortcut(
+                        id = shortcut.id,
+                        label = shortcut.label,
+                        icon = launcherApps.getShortcutBadgedIconDrawable(shortcut, 0)
+                            ?.toBitmap(iconSize, iconSize)
+                            ?.asImageBitmap()
+                    )
+                }
+        } catch (e: RuntimeException) {
+            // SecurityException or IllegalStateException, for example while the profile is locked.
+            Log.w(TAG, "Unable to query the shortcuts of ${app.key}", e)
+            emptyList()
+        }
+    }
+
+    fun openShortcut(app: AppEntity, shortcut: AppShortcut): Boolean = start(app) { _, user ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+            launcherApps.startShortcut(app.packageName, shortcut.id, null, null, user)
+        }
+    }
+
     /** The dock of a new installation: phone, browser and a few common apps. */
     fun defaultDock(apps: List<AppEntity>): List<AppEntity> {
         val dialer = context.getSystemService<TelecomManager>()?.defaultDialerPackage
@@ -162,10 +215,18 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
         }
     }
 
+    // The short label can be ambiguous on its own, such as "Start" for a stopwatch.
+    private val ShortcutInfo.label: String
+        @RequiresApi(Build.VERSION_CODES.N_MR1)
+        get() = longLabel?.takeIf { it.isNotBlank() && it.length <= MAX_LABEL_LENGTH }?.toString()
+            ?: shortLabel?.toString().orEmpty()
+
     private val AppEntity.component get() = ComponentName(packageName, activityName)
 
     companion object {
         const val DOCK_SIZE = 4
+        private const val MAX_SHORTCUTS = 4
+        private const val MAX_LABEL_LENGTH = 25
         private const val TAG = "AppRepository"
     }
 }

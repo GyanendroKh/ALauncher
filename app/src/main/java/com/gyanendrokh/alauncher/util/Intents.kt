@@ -13,6 +13,7 @@ import android.os.UserManager
 import android.provider.AlarmClock
 import android.provider.Settings
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import com.gyanendrokh.alauncher.model.AppEntity
 
 fun Context.tryStartActivity(intent: Intent): Boolean = try {
@@ -26,6 +27,27 @@ fun Context.openAppStore(): Boolean = tryStartActivity(
     packageManager.getLaunchIntentForPackage("com.android.vending")
         ?: mainIntent(Intent.CATEGORY_APP_MARKET)
 )
+
+/** Opens [app] in the store it was installed from. Null when there is no such store. */
+fun Context.storePageIntent(app: AppEntity): Intent? {
+    val store = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            packageManager.getInstallSourceInfo(app.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getInstallerPackageName(app.packageName)
+        }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    } ?: return null
+
+    return Intent(Intent.ACTION_VIEW, "market://details?id=${app.packageName}".toUri())
+        .setPackage(store)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .takeIf { it.resolveActivity(packageManager) != null }
+}
 
 fun Context.openCalendar(): Boolean = tryStartActivity(mainIntent(Intent.CATEGORY_APP_CALENDAR))
 

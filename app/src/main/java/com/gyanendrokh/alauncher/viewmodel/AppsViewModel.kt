@@ -12,6 +12,7 @@ import com.gyanendrokh.alauncher.data.search
 import com.gyanendrokh.alauncher.data.sortedByUsage
 import com.gyanendrokh.alauncher.data.timeOfDay
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.AppShortcut
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
 import com.gyanendrokh.alauncher.recognition.chooseLetter
 import com.gyanendrokh.alauncher.recognition.isBackspace
@@ -161,6 +162,15 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         val launched = repository.launch(app)
         if (launched) preferences.recordLaunch(app.key)
         return launched
+    }
+
+    suspend fun loadShortcuts(app: AppEntity): List<AppShortcut> = repository.loadShortcuts(app)
+
+    /** Returns false when the shortcut can't be opened. */
+    fun openShortcut(app: AppEntity, shortcut: AppShortcut): Boolean {
+        val opened = repository.openShortcut(app, shortcut)
+        if (opened) preferences.recordLaunch(app.key)
+        return opened
     }
 
     fun openAppInfo(app: AppEntity): Boolean = repository.openAppInfo(app)

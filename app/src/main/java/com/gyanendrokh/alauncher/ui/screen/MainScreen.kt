@@ -3,7 +3,6 @@ package com.gyanendrokh.alauncher.ui.screen
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -11,19 +10,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.data.AppRepository
 import com.gyanendrokh.alauncher.model.AppEntity
+import com.gyanendrokh.alauncher.model.AppExtras
 import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.page.AppsPage
 import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.util.openAppStore
 import com.gyanendrokh.alauncher.util.openCalendar
 import com.gyanendrokh.alauncher.util.openClock
+import com.gyanendrokh.alauncher.util.storePageIntent
+import com.gyanendrokh.alauncher.util.tryStartActivity
 import com.gyanendrokh.alauncher.util.uninstall
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MainScreen(
@@ -33,6 +38,7 @@ fun MainScreen(
     onSettingsClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     val home by viewModel.homeState.collectAsStateWithLifecycle()
@@ -40,9 +46,23 @@ fun MainScreen(
     val drawerQuery by viewModel.drawerQuery.collectAsStateWithLifecycle()
     val dock by viewModel.dock.collectAsStateWithLifecycle()
 
-    val actions = remember(context, viewModel, onOpenApp, dock) {
+    val actions = remember(context, resources, viewModel, onOpenApp, dock) {
         AppActions(
             open = onOpenApp,
+            loadExtras = { app ->
+                AppExtras(
+                    shortcuts = viewModel.loadShortcuts(app),
+                    hasStorePage = withContext(Dispatchers.IO) {
+                        context.storePageIntent(app) != null
+                    }
+                )
+            },
+            openShortcut = { app, shortcut ->
+                if (!viewModel.openShortcut(app, shortcut)) {
+                    context.toast(resources.getString(R.string.unable_to_open, shortcut.label))
+                }
+            },
+            openStorePage = { app -> context.storePageIntent(app)?.let(context::tryStartActivity) },
             openInfo = { viewModel.openAppInfo(it) },
             hide = { viewModel.setHidden(it, hidden = true) },
             uninstall = { context.uninstall(it) },
@@ -74,8 +94,8 @@ fun MainScreen(
                 onScribble = viewModel::onScribble,
                 onClearQuery = viewModel::clearHomeQuery,
                 onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                onTimeClick = { if (!context.openClock()) context.toast(R.string.no_clock) },
-                onDateClick = { if (!context.openCalendar()) context.toast(R.string.no_calendar) }
+                onTimeClick = { if (!context.openClock()) context.toast(resources.getString(R.string.no_clock)) },
+                onDateClick = { if (!context.openCalendar()) context.toast(resources.getString(R.string.no_calendar)) }
             )
         } else {
             AppsPage(
@@ -85,7 +105,7 @@ fun MainScreen(
                 isActive = pagerState.settledPage == page,
                 actions = actions,
                 onStoreClick = {
-                    if (!context.openAppStore()) context.toast(R.string.no_app_store)
+                    if (!context.openAppStore()) context.toast(resources.getString(R.string.no_app_store))
                 },
                 onSettingsClick = onSettingsClick
             )
@@ -93,5 +113,5 @@ fun MainScreen(
     }
 }
 
-private fun Context.toast(@StringRes text: Int) =
+private fun Context.toast(text: String) =
     Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
