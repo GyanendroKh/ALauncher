@@ -22,6 +22,16 @@ class AppSearchTest {
     }
 
     @Test
+    fun `a space starts the next word`() {
+        assertEquals(MatchQuality.WordPrefix, matchLabel("Google Maps", "g m"))
+        assertEquals(MatchQuality.WordPrefix, matchLabel("Google Play Music", "g mu"))
+        assertEquals(MatchQuality.WordPrefix, matchLabel("YouTube Music", "tube m"))
+        assertEquals(MatchQuality.LabelPrefix, matchLabel("Google Maps", "g "))
+        assertNull(matchLabel("Google Maps", "m g"))
+        assertNull(matchLabel("Maps", "m m"))
+    }
+
+    @Test
     fun `blank queries match nothing`() {
         assertNull(matchLabel("Maps", ""))
         assertNull(matchLabel("Maps", "  "))

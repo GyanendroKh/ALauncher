@@ -8,6 +8,7 @@ import java.util.Locale
 enum class MatchQuality { LabelPrefix, WordPrefix, Initials, Contains }
 
 private val diacritics = Regex("\\p{Mn}+")
+private val whitespace = Regex("\\s+")
 private val wordBoundary = Regex("[^\\p{L}\\p{N}]+|(?<=\\p{Ll})(?=\\p{Lu})")
 
 private fun String.normalized(): String =
@@ -24,12 +25,24 @@ fun matchLabel(label: String, query: String): MatchQuality? {
     val words = label.split(wordBoundary).filter { it.isNotEmpty() }.map { it.normalized() }
 
     return when {
-        words.any { it.startsWith(needle) } -> MatchQuality.WordPrefix
+        words.containPrefixes(needle.split(whitespace)) -> MatchQuality.WordPrefix
         words.mapNotNull { it.firstOrNull() }.joinToString("").startsWith(needle) ->
             MatchQuality.Initials
 
         haystack.contains(needle) -> MatchQuality.Contains
         else -> null
+    }
+}
+
+/** Whether there is a word for each of the [prefixes], in the same order. */
+private fun List<String>.containPrefixes(prefixes: List<String>): Boolean {
+    val remaining = iterator()
+
+    return prefixes.all { prefix ->
+        while (remaining.hasNext()) {
+            if (remaining.next().startsWith(prefix)) return@all true
+        }
+        false
     }
 }
 

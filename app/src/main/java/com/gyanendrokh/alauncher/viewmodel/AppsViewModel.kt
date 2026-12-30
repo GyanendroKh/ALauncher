@@ -13,9 +13,10 @@ import com.gyanendrokh.alauncher.data.sortedByUsage
 import com.gyanendrokh.alauncher.data.timeOfWeek
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppShortcut
+import com.gyanendrokh.alauncher.recognition.HorizontalLine
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
 import com.gyanendrokh.alauncher.recognition.chooseLetter
-import com.gyanendrokh.alauncher.recognition.isBackspace
+import com.gyanendrokh.alauncher.recognition.recognizeHorizontalLine
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -124,13 +125,19 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         repository.refresh()
     }
 
-    /** Adds the drawn letter to the query. A horizontal line removes the last one instead. */
+    /**
+     * Adds the drawn letter to the query. A horizontal line removes the last one or adds a space,
+     * depending on its direction.
+     */
     fun onScribble(strokes: List<List<Offset>>) {
-        if (isBackspace(strokes)) {
-            removeLastLetter()
-            return
+        when (recognizeHorizontalLine(strokes)) {
+            HorizontalLine.Left -> removeLastLetter()
+            HorizontalLine.Right -> addSpace()
+            null -> addLetter(strokes)
         }
+    }
 
+    private fun addLetter(strokes: List<List<Offset>>) {
         viewModelScope.launch {
             val probabilities = recognizer.recognize(strokes) ?: return@launch
             val apps = visibleApps.value ?: return@launch
@@ -143,6 +150,11 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
             homeQuery.value = query + letter
             preferences.setScribbleLearned()
         }
+    }
+
+    private fun addSpace() {
+        val query = homeQuery.value
+        if (query.isNotEmpty() && !query.endsWith(' ')) homeQuery.value = "$query "
     }
 
     fun removeLastLetter() {

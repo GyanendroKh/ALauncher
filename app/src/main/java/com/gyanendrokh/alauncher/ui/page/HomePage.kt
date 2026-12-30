@@ -169,7 +169,8 @@ private fun QueryBar(state: HomeState, onClear: () -> Unit) {
         if (state.query.isNotEmpty()) {
             Text(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                text = state.query,
+                // A space at the end would not be visible.
+                text = if (state.query.endsWith(' ')) "${state.query.trimEnd()}␣" else state.query,
                 style = MaterialTheme.typography.headlineLarge
             )
             IconButton(onClick = onClear) {
