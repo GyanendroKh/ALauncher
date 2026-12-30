@@ -1,5 +1,6 @@
 package com.gyanendrokh.alauncher.ui.component
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -42,16 +44,19 @@ import com.gyanendrokh.alauncher.data.AppSection
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.min
+import kotlin.math.sign
 
 val FastScrollerWidth = 28.dp
 
 private val MaxLetterHeight = 24.dp
 private val MinLetterHeight = 14.dp
 
-// The current letter is this much larger than the others. It gets smaller when they are close to
-// each other, so that they don't overlap.
+// The current letter is this much larger than the others.
 private const val MAX_SCALE = 2.5f
-private const val MAX_SCALE_WHEN_DENSE = 1.8f
+
+// How much more space there is next to the current letter, compared to the height of a letter. The
+// letters further away get less, just as they are enlarged less.
+private const val MAX_EXTRA_SPACE = 0.5f
 
 // How far the current letter moves away from the edge, so that the finger doesn't cover it.
 private val MaxShift = 36.dp
@@ -64,7 +69,15 @@ private const val SCRIM_ALPHA = 0.85f
 private const val MIN_ALPHA = 0.6f
 
 // From this many letters away, they are as small and dark as they get.
-private const val EMPHASIS_RADIUS = 4f
+private const val EMPHASIS_RADIUS = 4
+
+/** From 1 for the current letter to 0 for those that are at least [EMPHASIS_RADIUS] away. */
+private fun emphasis(distance: Int): Float =
+    (1 - distance.toFloat() / EMPHASIS_RADIUS).coerceAtLeast(0f)
+
+/** How far a letter moves away from the current one, compared to the height of a letter. */
+private fun spread(distance: Int): Float =
+    MAX_EXTRA_SPACE * (0 until distance).map(::emphasis).sum()
 
 /**
  * The letters of the [sections] below each other. Touching one of them selects its section. It
@@ -98,9 +111,17 @@ fun FastScroller(
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center
     ) {
-        val sectionHeight = min(maxHeight / sections.size, MaxLetterHeight)
         // Leaves out letters when there isn't enough space for all of them.
-        val step = ceil(MinLetterHeight / sectionHeight).toInt().coerceAtLeast(1)
+        fun letterHeight(step: Int): Dp {
+            // The letters need some space to spread in both directions.
+            val count = ceil(sections.size.toFloat() / step) + 2 * spread(EMPHASIS_RADIUS)
+            return min(maxHeight / count, MaxLetterHeight)
+        }
+
+        val step = (1..sections.size).firstOrNull { letterHeight(it) >= MinLetterHeight }
+            ?: sections.size
+        val letterHeight = letterHeight(step)
+        val sectionHeight = letterHeight / step
 
         Box(
             modifier = Modifier
@@ -137,20 +158,16 @@ fun FastScroller(
                     }
                 }
         ) {
-            val letterHeight = sectionHeight * step
-            val maxScale = (MAX_SCALE_WHEN_DENSE * (letterHeight / MinLetterHeight))
-                .coerceAtMost(MAX_SCALE)
-
             for (first in sections.indices step step) {
                 val current = selected
                 // The current letter is always there, in place of the one that is shown otherwise.
                 val index = current?.takeIf { it in first until first + step } ?: first
-                val distance = current?.let { abs(it / step - first / step) }
+                val distance = current?.let { first / step - it / step }
 
                 Letter(
                     letter = sections[index].letter,
-                    emphasis = distance?.let { (1 - it / EMPHASIS_RADIUS).coerceAtLeast(0f) } ?: 0f,
-                    maxScale = maxScale,
+                    emphasis = distance?.let { emphasis(abs(it)) } ?: 0f,
+                    shift = letterHeight * (distance?.let { spread(abs(it)) * it.sign } ?: 0f),
                     modifier = Modifier
                         .offset(y = sectionHeight * first)
                         .fillMaxWidth()
@@ -183,18 +200,23 @@ private fun DrawScope.drawScrim(alpha: Float) {
     )
 }
 
-/** @param emphasis from 0 for a small and dark letter to 1 for a large and bright one */
+/**
+ * @param emphasis from 0 for a small and dark letter to 1 for a large and bright one
+ * @param shift how far down the letter is from where it usually is
+ */
 @Composable
-private fun Letter(letter: Char, emphasis: Float, maxScale: Float, modifier: Modifier = Modifier) {
+private fun Letter(letter: Char, emphasis: Float, shift: Dp, modifier: Modifier = Modifier) {
     val animatedEmphasis by animateFloatAsState(emphasis)
+    val animatedShift by animateDpAsState(shift)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(
         modifier = modifier.graphicsLayer {
-            val scale = 1 + (maxScale - 1) * animatedEmphasis
+            val scale = 1 + (MAX_SCALE - 1) * animatedEmphasis
             scaleX = scale
             scaleY = scale
             translationX = MaxShift.toPx() * animatedEmphasis * if (isRtl) 1 else -1
+            translationY = animatedShift.toPx()
             alpha = MIN_ALPHA + (1 - MIN_ALPHA) * animatedEmphasis
             // Letters that are not opaque would be blurry otherwise.
             compositingStrategy = CompositingStrategy.ModulateAlpha
