@@ -9,6 +9,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
@@ -88,9 +89,13 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
         refreshRequests.trySend(Unit)
     }
 
-    /** Returns false when the app can't be opened, for example because it was just uninstalled. */
-    fun launch(app: AppEntity): Boolean = start(app) { component, user ->
-        launcherApps.startMainActivity(component, user, null, null)
+    /**
+     * Returns false when the app can't be opened, for example because it was just uninstalled.
+     *
+     * @param options the ones of an ActivityOptions, for the animation
+     */
+    fun launch(app: AppEntity, options: Bundle?): Boolean = start(app) { component, user ->
+        launcherApps.startMainActivity(component, user, null, options)
     }
 
     fun openAppInfo(app: AppEntity): Boolean = start(app) { component, user ->

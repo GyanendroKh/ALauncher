@@ -13,10 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
@@ -30,6 +32,7 @@ import com.gyanendrokh.alauncher.ui.component.LocalNotificationCounts
 import com.gyanendrokh.alauncher.ui.screen.HiddenAppsScreen
 import com.gyanendrokh.alauncher.ui.screen.MainScreen
 import com.gyanendrokh.alauncher.ui.screen.SettingsScreen
+import com.gyanendrokh.alauncher.util.launchAnimation
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 
 private data object Main : NavKey
@@ -65,9 +68,10 @@ fun Navigation(viewModel: AppsViewModel) {
     }
 
     val resources = LocalResources.current
-    val openApp = remember(context, resources, viewModel) {
-        { app: AppEntity ->
-            if (!viewModel.launchApp(app)) {
+    val view = LocalView.current
+    val openApp = remember(context, resources, view, viewModel) {
+        { app: AppEntity, iconBounds: Rect? ->
+            if (!viewModel.launchApp(app, iconBounds?.let(view::launchAnimation))) {
                 val message = resources.getString(R.string.unable_to_open, app.label)
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }

@@ -1,6 +1,7 @@
 package com.gyanendrokh.alauncher.viewmodel
 
 import android.app.Application
+import android.os.Bundle
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -215,8 +216,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Returns false when the app can't be opened. */
-    fun launchApp(app: AppEntity): Boolean {
-        val launched = repository.launch(app)
+    fun launchApp(app: AppEntity, options: Bundle?): Boolean {
+        val launched = repository.launch(app, options)
         if (launched) preferences.recordLaunch(app.key)
         return launched
     }

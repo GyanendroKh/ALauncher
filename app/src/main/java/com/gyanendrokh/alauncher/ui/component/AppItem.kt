@@ -23,12 +23,13 @@ import com.gyanendrokh.alauncher.model.AppEntity
 
 @Composable
 fun AppItem(app: AppEntity, actions: AppActions, modifier: Modifier = Modifier) {
+    val icon = remember { IconPosition() }
     var showMenu by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier
             .combinedClickable(
-                onClick = { actions.open(app) },
+                onClick = { actions.open(app, icon.bounds) },
                 onLongClickLabel = stringResource(R.string.app_menu),
                 onLongClick = {
                     showMenu = true
@@ -49,7 +50,7 @@ fun AppItem(app: AppEntity, actions: AppActions, modifier: Modifier = Modifier) 
         )
 
         Box {
-            AppIcon(app)
+            AppIcon(app, modifier = Modifier.trackPosition(icon))
             AppBadge(app, modifier = Modifier.align(Alignment.TopEnd))
             AppMenu(app, actions, expanded = showMenu, onDismiss = { showMenu = false })
         }

@@ -17,8 +17,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -30,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.ui.component.AppIcon
+import com.gyanendrokh.alauncher.ui.component.IconPosition
 import com.gyanendrokh.alauncher.ui.component.ScreenTitle
+import com.gyanendrokh.alauncher.ui.component.trackPosition
 import com.gyanendrokh.alauncher.viewmodel.HiddenAppsState
 
 /** The hidden apps, followed by the ones that can be hidden. */
@@ -38,7 +42,7 @@ import com.gyanendrokh.alauncher.viewmodel.HiddenAppsState
 fun HiddenAppsScreen(
     state: HiddenAppsState,
     onHiddenChange: (AppEntity, Boolean) -> Unit,
-    onOpenApp: (AppEntity) -> Unit
+    onOpenApp: (AppEntity, iconBounds: Rect?) -> Unit
 ) {
     fun LazyListScope.apps(apps: List<AppEntity>, isHidden: Boolean) {
         // With the same key in both sections, the list would scroll along when the first app on the
@@ -48,7 +52,7 @@ fun HiddenAppsScreen(
                 app = app,
                 isHidden = isHidden,
                 onHiddenChange = { onHiddenChange(app, it) },
-                onOpen = { onOpenApp(app) },
+                onOpen = { iconBounds -> onOpenApp(app, iconBounds) },
                 modifier = Modifier.animateItem()
             )
         }
@@ -119,15 +123,17 @@ private fun HiddenAppItem(
     app: AppEntity,
     isHidden: Boolean,
     onHiddenChange: (Boolean) -> Unit,
-    onOpen: () -> Unit,
+    onOpen: (iconBounds: Rect?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val icon = remember { IconPosition() }
+
     Row(
         modifier = modifier
             .combinedClickable(
                 role = Role.Checkbox,
                 onClick = { onHiddenChange(!isHidden) },
-                onLongClick = onOpen
+                onLongClick = { onOpen(icon.bounds) }
             )
             .semantics { toggleableState = ToggleableState(isHidden) }
             .fillMaxWidth()
@@ -135,7 +141,7 @@ private fun HiddenAppItem(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AppIcon(app, size = 45.dp)
+        AppIcon(app, modifier = Modifier.trackPosition(icon), size = 45.dp)
 
         Text(
             modifier = Modifier.weight(1f),

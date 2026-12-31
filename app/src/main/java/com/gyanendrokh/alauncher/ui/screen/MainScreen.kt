@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +44,7 @@ fun MainScreen(
     viewModel: AppsViewModel,
     pagerState: PagerState,
     drag: AppDragState,
-    onOpenApp: (AppEntity) -> Unit,
+    onOpenApp: (AppEntity, iconBounds: Rect?) -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val context = LocalContext.current

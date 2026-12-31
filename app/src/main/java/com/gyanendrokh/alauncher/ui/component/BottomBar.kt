@@ -1,7 +1,9 @@
 package com.gyanendrokh.alauncher.ui.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -101,6 +103,8 @@ fun BottomBar(
 
 @Composable
 private fun DockItem(app: AppEntity, actions: AppActions, drag: AppDragState) = key(app.key) {
+    val icon = remember { IconPosition() }
+    val interactionSource = remember { MutableInteractionSource() }
     var showMenu by remember { mutableStateOf(false) }
 
     val count = notificationCount(app)
@@ -116,7 +120,9 @@ private fun DockItem(app: AppEntity, actions: AppActions, drag: AppDragState) = 
             modifier = Modifier
                 .clip(CircleShape)
                 .combinedClickable(
-                    onClick = { actions.open(app) },
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = { actions.open(app, icon.bounds) },
                     onLongClickLabel = stringResource(R.string.app_menu),
                     onLongClick = {
                         showMenu = true
@@ -126,7 +132,8 @@ private fun DockItem(app: AppEntity, actions: AppActions, drag: AppDragState) = 
                 .semantics { contentDescription = description }
                 .padding(2.dp)
         ) {
-            AppIcon(app)
+            // The ripple is hardly visible on top of an icon.
+            AppIcon(app, modifier = Modifier.shrinkOnPress(interactionSource).trackPosition(icon))
             AppMenu(app, actions, expanded = showMenu, onDismiss = { showMenu = false })
         }
 

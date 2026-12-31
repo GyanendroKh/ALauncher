@@ -42,7 +42,7 @@ class HiddenAppsScreenTest {
                     onHiddenChange = { app, isHidden ->
                         hidden = if (isHidden) hidden + app else hidden - app
                     },
-                    onOpenApp = { opened += it }
+                    onOpenApp = { app, _ -> opened += app }
                 )
             }
         }

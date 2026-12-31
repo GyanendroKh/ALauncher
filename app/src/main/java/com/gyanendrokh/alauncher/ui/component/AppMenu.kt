@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -40,7 +41,8 @@ import com.gyanendrokh.alauncher.model.AppShortcut
 
 /** Everything that can be done with an app on the home screen, in the dock and in the drawer. */
 class AppActions(
-    val open: (AppEntity) -> Unit = {},
+    /** The app grows out of its icon, at these bounds in the root. Null when it is not shown. */
+    val open: (AppEntity, iconBounds: Rect?) -> Unit = { _, _ -> },
     val loadExtras: suspend (AppEntity) -> AppExtras = { AppExtras() },
     val openShortcut: (AppEntity, AppShortcut) -> Unit = { _, _ -> },
     val openStorePage: (AppEntity) -> Unit = {},

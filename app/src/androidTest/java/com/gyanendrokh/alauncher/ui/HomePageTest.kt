@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,6 +38,7 @@ import com.gyanendrokh.alauncher.ui.component.LocalNotificationCounts
 import com.gyanendrokh.alauncher.ui.page.HomePage
 import com.gyanendrokh.alauncher.viewmodel.HomeState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,6 +48,7 @@ class HomePageTest {
     val composeRule = createComposeRule()
 
     private val opened = mutableListOf<String>()
+    private val iconBounds = mutableListOf<Rect?>()
     private val scribbles = mutableListOf<List<List<Offset>>>()
 
     private fun app(label: String) = AppEntity(label, packageName = label, activityName = label)
@@ -80,7 +83,10 @@ class HomePageTest {
                 events = events,
                 dock = dock,
                 actions = AppActions(
-                    open = { opened += it.label },
+                    open = { app, bounds ->
+                        opened += app.label
+                        iconBounds += bounds
+                    },
                     loadExtras = {
                         AppExtras(shortcuts = listOf(AppShortcut("tab", "New tab", icon = null)))
                     },
@@ -120,6 +126,46 @@ class HomePageTest {
         composeRule.onNodeWithText("Camera").performClick()
 
         composeRule.runOnIdle { assertEquals(listOf("Camera"), opened) }
+    }
+
+    @Test
+    fun appsGrowOutOfTheirIcons() {
+        setContent(apps = listOf(app("Maps")), dock = listOf(app("Phone")))
+        val row = composeRule.onNodeWithText("Maps").fetchSemanticsNode().boundsInRoot
+        val dockItem = composeRule.onNodeWithContentDescription("Phone").fetchSemanticsNode().boundsInRoot
+
+        composeRule.onNodeWithText("Maps").performClick()
+        composeRule.onNodeWithContentDescription("Phone").performClick()
+
+        composeRule.runOnIdle {
+            val (inRow, inDock) = iconBounds.map { it!! }
+
+            assertEquals(row.center.y, inRow.center.y, 1f)
+            assertTrue(inRow.left > row.center.x)
+            assertEquals(dockItem.center.x, inDock.center.x, 1f)
+            assertEquals(dockItem.center.y, inDock.center.y, 1f)
+        }
+    }
+
+    @Test
+    fun dockIconsShrinkWhilePressed() {
+        setContent(apps = emptyList(), dock = listOf(app("Phone")))
+        val item = composeRule.onNodeWithContentDescription("Phone")
+
+        item.performClick()
+        composeRule.waitForIdle()
+        item.performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(300)
+        item.performTouchInput { up() }
+        composeRule.waitForIdle()
+        item.performClick()
+
+        composeRule.runOnIdle {
+            val (before, pressed, after) = iconBounds.map { it!!.width }
+
+            assertTrue("$pressed < $before", pressed < before * 0.9f)
+            assertEquals(before, after, 1f)
+        }
     }
 
     @Test

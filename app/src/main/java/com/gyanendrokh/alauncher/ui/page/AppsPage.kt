@@ -88,7 +88,7 @@ fun AppsPage(
         SearchField(
             query = query,
             onQueryChange = onQueryChange,
-            onSearch = { state.apps.firstOrNull()?.let(actions.open) }
+            onSearch = { state.apps.firstOrNull()?.let { actions.open(it, null) } }
         )
 
         if (state.isLoading || state.apps.isEmpty()) {
