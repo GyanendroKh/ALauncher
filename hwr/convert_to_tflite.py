@@ -1,26 +1,35 @@
-import tensorflow as tf
+"""Converts the trained model for LetterClassifier in the app."""
+
+from pathlib import Path
+
+import litert_torch
+import torch
+from litert_quantizer import qtyping, quantizer
+from torch import nn
 
 from dataset import IMAGE_SIZE
+from model import load_model
 
-MODEL_FILE = 'model.h5'
-# Read by LetterClassifier in the app. The app only has the ops that this model uses, run
-# litert/Dockerfile again when they change.
-TFLITE_MODEL_FILE = '../app/src/main/assets/letters.tflite'
+# The app only has the ops that this model uses, run litert/Dockerfile again when they change.
+TFLITE_MODEL_FILE = Path(__file__).parent.parent / 'app/src/main/assets/letters.tflite'
 
-model = tf.keras.models.load_model(MODEL_FILE)
-model.summary()
 
-# The app classifies one letter at a time, a fixed batch size keeps the model simple.
-predict = tf.function(lambda x: model(x, training=False)).get_concrete_function(
-    tf.TensorSpec((1, IMAGE_SIZE, IMAGE_SIZE, 1), tf.float32, name='input')
-)
+def main() -> None:
+    # The app wants probabilities, and classifies one letter at a time.
+    model = nn.Sequential(load_model(), nn.Softmax(1)).eval()
+    image = torch.zeros(1, IMAGE_SIZE, IMAGE_SIZE, 1)
+    float_model = litert_torch.convert(model, (image,)).model_content()
 
-converter = tf.lite.TFLiteConverter.from_concrete_functions([predict], model)
-# Half the size, with the same accuracy.
-converter.optimizations = [tf.lite.Optimize.DEFAULT]
-converter.target_spec.supported_types = [tf.float16]
+    # Half the size, with the same accuracy.
+    converter = quantizer.Quantizer(float_model)
+    converter.add_weight_only_config(
+        regex='.*',
+        operation_name=qtyping.TFLOperationName.ALL_SUPPORTED,
+        num_bits=16,
+        algorithm_key=quantizer.AlgorithmName.FLOAT_CASTING,
+    )
+    TFLITE_MODEL_FILE.write_bytes(converter.quantize().quantized_model)
 
-tflite_model = converter.convert()
 
-with open(TFLITE_MODEL_FILE, 'wb') as f:
-    f.write(tflite_model)
+if __name__ == '__main__':
+    main()

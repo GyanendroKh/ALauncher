@@ -1,73 +1,35 @@
+"""Reads the letters of EMNIST: https://www.nist.gov/itl/products-and-services/emnist-dataset"""
+
 import gzip
-import os
-from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
 
 import numpy as np
-from PIL import Image
+import torch
 
 IMAGE_SIZE = 28
+LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+DATASET_DIR = Path(__file__).parent / 'dataset' / 'emnist'
 
 
-# How to decode http://yann.lecun.com/exdb/mnist/
+def read_idx(path: Path) -> np.ndarray:
+    """Reads a file in the format of MNIST: a header, which ends with the shape, and the bytes."""
+    with gzip.open(path) as file:
+        data = file.read()
+
+    dimensions = data[3]
+    shape = np.frombuffer(data, dtype='>u4', count=dimensions, offset=4)
+    return np.frombuffer(data, dtype=np.uint8, offset=4 + 4 * dimensions).reshape(shape)
 
 
-def get_mnist_image_metadata(path: str):
-    with gzip.open(path, 'r') as f:
-        f.read(4)  # magic number
+def load_letters(split: Literal['train', 'test']) -> tuple[torch.Tensor, torch.Tensor]:
+    """Returns the images, (count, height, width, 1) from 0 to 1, and the index of their letters."""
+    images = read_idx(DATASET_DIR / f'emnist-letters-{split}-images-idx3-ubyte.gz')
+    labels = read_idx(DATASET_DIR / f'emnist-letters-{split}-labels-idx1-ubyte.gz')
 
-        a = int.from_bytes(f.read(4), 'big')
-        b = int.from_bytes(f.read(4), 'big')
-        c = int.from_bytes(f.read(4), 'big')
+    # The images are stored column by column, and the labels start at 1.
+    images = images.transpose(0, 2, 1)[..., np.newaxis].astype(np.float32) / 255
+    labels = labels.astype(np.int64) - 1
 
-        # (count, width, height)
-        return (a, b, c)
-
-
-def get_mnist_label_metadata(path: str):
-    with gzip.open(path, 'r') as f:
-        f.read(4)  # header
-
-        a = int.from_bytes(f.read(4), 'big')
-
-        return a
-
-
-def get_mnist_images(path: str, count: int) -> np.ndarray:
-    with gzip.open(path, 'r') as f:
-        f.read(16)  # header
-
-        image_data = f.read(IMAGE_SIZE * IMAGE_SIZE * count)
-        images = np.frombuffer(image_data, dtype=np.uint8).reshape((count, IMAGE_SIZE, IMAGE_SIZE))
-        return images
-
-
-def get_mnist_labels(path: str, count: int) -> np.ndarray:
-    with gzip.open(path, 'r') as f:
-        f.read(8)  # header
-
-        label_data = f.read(count)
-        labels = np.frombuffer(label_data, dtype=np.uint8)
-
-        return labels
-
-
-def save_as_jpg(
-    img_file: str,
-    label_file: str,
-    count: int,
-    save_dir: str,
-    func: Callable[[Image.Image], Image.Image] = lambda x: x,
-    label_format: Callable[[str], str] = lambda x: x,
-    file_name_format: Callable[[str], str] = lambda x: x,
-) -> None:
-    images = get_mnist_images(img_file, count)
-    labels = get_mnist_labels(label_file, count)
-
-    for idx in range(images.shape[0]):
-        n_dir = os.path.join(save_dir, label_format(str(labels[idx])))
-
-        if not os.path.exists(n_dir):
-            os.makedirs(n_dir)
-
-        img = Image.fromarray(images[idx])
-        func(img).save(os.path.join(n_dir, f'{file_name_format(idx)}.jpg'))
+    return torch.from_numpy(images), torch.from_numpy(labels)

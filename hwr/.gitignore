@@ -1,13 +1,4 @@
 .venv
 .ruff_cache
-checkpoints
-checkpoints.*
 __pycache__
-dataset/**/*.*
-!dataset/emnist/**
-!dataset/mnist/**
-!dataset/*/.gitkeep
-saved_model
-model.h5
-model.tflite
-classes.txt
+model.pt

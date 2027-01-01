@@ -1,24 +1,36 @@
-import tensorflow as tf
-from matplotlib import pyplot as plt
+"""Shows a letter of the test data and what the model thinks it is."""
 
-from dataset import IMAGE_SIZE
+import argparse
+import random
 
-model = tf.keras.models.load_model('model.h5')
+import matplotlib.pyplot as plt
+import torch
 
-with open('classes.txt') as f:
-    classes = f.readlines()
+from dataset import LETTERS, load_letters
+from model import load_model
 
 
-p = 'dataset/test/Z/20000.jpg'
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('index', type=int, nargs='?', help='a random one by default')
+    index = parser.parse_args().index
 
-img = tf.keras.utils.load_img(p, target_size=(IMAGE_SIZE, IMAGE_SIZE), grayscale=True)
-img = tf.keras.utils.img_to_array(img) / 255.0
+    images, labels = load_letters('test')
+    if index is None:
+        index = random.randrange(len(images))
 
-prediction = model.predict(img.reshape(1, IMAGE_SIZE, IMAGE_SIZE, 1))
+    with torch.inference_mode():
+        probabilities = load_model()(images[index : index + 1]).softmax(1)[0]
 
-pred = tf.argmax(prediction[0])
-print(pred)
-print(classes[pred])
+    guesses = ', '.join(
+        f'{LETTERS[letter]} {probabilities[letter]:.1%}' for letter in probabilities.topk(3).indices
+    )
+    print(f'Image {index} is {LETTERS[labels[index]]}, the model says: {guesses}')
 
-plt.imshow(img, cmap='gray')
-plt.show()
+    plt.imshow(images[index], cmap='gray')
+    plt.title(guesses)
+    plt.show()
+
+
+if __name__ == '__main__':
+    main()

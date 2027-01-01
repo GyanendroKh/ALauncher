@@ -1,45 +1,50 @@
-import math
-from os import path
+import torch
+from torch.nn.functional import cross_entropy
 
-import tensorflow as tf
-from tensorflow.keras.callbacks import LearningRateScheduler
-
-from dataset import IMAGE_SIZE
-from load_dataset import load_dataset, normalized_dataset
-from model import create_model
+from dataset import load_letters
+from model import MODEL_FILE, LetterModel
 
 BATCH_SIZE = 64
-EPOCHS = 5
-AUTOTUNE = tf.data.AUTOTUNE
-
-train_ds_dir = path.join('dataset', 'train')
-val_ds_dir = path.join('dataset', 'test')
-saved_model_dir = 'saved_model'
-
-tfdata_train_ds = load_dataset(train_ds_dir, IMAGE_SIZE, BATCH_SIZE)
-tfdata_val_ds = load_dataset(val_ds_dir, IMAGE_SIZE, BATCH_SIZE)
-
-train_ds = normalized_dataset(tfdata_train_ds).cache().prefetch(buffer_size=AUTOTUNE)
-val_ds = normalized_dataset(tfdata_val_ds).cache().prefetch(buffer_size=AUTOTUNE)
-
-classes = tfdata_train_ds.class_names
-num_classes = len(classes)
-
-with open('classes.txt', 'w') as f:
-    for c in classes:
-        f.write(c + '\n')
-
-IMAGE_SHAPE = (IMAGE_SIZE, IMAGE_SIZE, 1)
+EPOCHS = 15
+SEED = 0
 
 
-model = create_model(IMAGE_SHAPE, num_classes)
-decay_callback = LearningRateScheduler(
-    lambda epoch: 0.0001 + 0.02 * math.pow(1.0 / math.e, epoch / 3.0), verbose=1
-)
+@torch.inference_mode()
+def evaluate(model: LetterModel, images: torch.Tensor, labels: torch.Tensor) -> tuple[float, float]:
+    """Returns the loss and the accuracy."""
+    model.eval()
+    logits = torch.cat([model(batch) for batch in images.split(1024)])
 
-model.compile(optimizer='adam', loss='sparse_categorical_crossentropy', metrics=['accuracy'])
-model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS)
+    loss = cross_entropy(logits, labels).item()
+    accuracy = (logits.argmax(1) == labels).float().mean().item()
+    return loss, accuracy
 
 
-model.save('model.h5')
-tf.keras.models.save_model(model, saved_model_dir)
+def main() -> None:
+    torch.manual_seed(SEED)
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+    # Small enough to stay in the memory of the GPU, which is a lot faster than a DataLoader.
+    train_images, train_labels = (x.to(device) for x in load_letters('train'))
+    test_images, test_labels = (x.to(device) for x in load_letters('test'))
+
+    model = LetterModel().to(device)
+    optimizer = torch.optim.Adam(model.parameters())
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, EPOCHS)
+
+    for epoch in range(1, EPOCHS + 1):
+        model.train()
+        for batch in torch.randperm(len(train_images), device=device).split(BATCH_SIZE):
+            optimizer.zero_grad()
+            cross_entropy(model(train_images[batch]), train_labels[batch]).backward()
+            optimizer.step()
+        scheduler.step()
+
+        loss, accuracy = evaluate(model, test_images, test_labels)
+        print(f'Epoch {epoch}/{EPOCHS}: test loss {loss:.4f}, test accuracy {accuracy:.2%}')
+
+    torch.save(model.state_dict(), MODEL_FILE)
+
+
+if __name__ == '__main__':
+    main()
