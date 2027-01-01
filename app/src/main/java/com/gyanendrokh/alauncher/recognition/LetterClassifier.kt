@@ -5,6 +5,12 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 
 /**
+ * The letters and digits that the model knows, in the order of their probabilities. These are
+ * followed by the probability that it is something else.
+ */
+const val CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+/**
  * Runs the letter model trained by the scripts in `hwr/`, with the native library built from
  * `litert/`. Must not be used by multiple threads at once, see [LetterRecognizer].
  */
@@ -28,7 +34,7 @@ class LetterClassifier(context: Context) : AutoCloseable {
         }
     }
 
-    /** Returns the probability of each letter, from A to Z. */
+    /** Returns the probabilities of the [CHARACTERS] and of everything else. */
     fun classify(image: FloatArray): FloatArray {
         check(handle != 0L) { "The letter model is closed" }
 

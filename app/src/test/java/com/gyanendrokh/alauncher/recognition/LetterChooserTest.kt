@@ -7,7 +7,9 @@ import org.junit.Test
 class LetterChooserTest {
 
     private fun probabilities(vararg values: Pair<Char, Float>) =
-        FloatArray(26).also { array -> values.forEach { (letter, p) -> array[letter - 'A'] = p } }
+        FloatArray(CHARACTERS.length + 1).also { array ->
+            values.forEach { (character, p) -> array[CHARACTERS.indexOf(character)] = p }
+        }
 
     @Test
     fun `prefers the most likely letter`() {
@@ -40,5 +42,24 @@ class LetterChooserTest {
         val letter = chooseLetter(probabilities('I' to .99f, 'L' to .01f), "") { it == "L" }
 
         assertEquals('I', letter)
+    }
+
+    @Test
+    fun `prefers a letter over a digit that looks the same`() {
+        assertEquals('O', chooseLetter(probabilities('0' to .7f, 'O' to .3f), "") { true })
+        assertEquals('0', chooseLetter(probabilities('0' to .7f, 'O' to .3f), "2") { it == "20" })
+    }
+
+    @Test
+    fun `digits that are certain are not replaced by a letter`() {
+        assertEquals('7', chooseLetter(probabilities('7' to .81f, 'T' to .19f), "") { true })
+        assertEquals('5', chooseLetter(probabilities('5' to .9f, 'S' to .1f), "") { true })
+    }
+
+    @Test
+    fun `is null when it is probably something else`() {
+        // Everything else is left out of these, all of them add up to 1.
+        assertNull(chooseLetter(probabilities('G' to .3f, 'Q' to .2f), "") { true })
+        assertNull(chooseLetter(probabilities(), "") { true })
     }
 }

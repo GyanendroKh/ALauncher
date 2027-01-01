@@ -10,7 +10,7 @@ private const val MAX_DOT_OVERLAP = 0.1f
 private const val MIN_HOOK_SIZE = 0.15f
 
 /**
- * Returns the probability of each letter from A to Z when [strokes] are a line with a dot above it,
+ * Returns the probabilities, see [CHARACTERS], when [strokes] are a line with a dot above it,
  * otherwise null.
  *
  * The model is unsure about these, it mixes up "i", "l" and "j". But only "i" and "j" have
@@ -44,9 +44,9 @@ fun recognizeDottedLetter(strokes: List<List<Offset>>): FloatArray? {
     }
     val isJ = bend > height * MIN_HOOK_SIZE
 
-    return FloatArray(26).also {
-        it['I' - 'A'] = if (isJ) 0.1f else 0.9f
-        it['J' - 'A'] = if (isJ) 0.9f else 0.1f
+    return FloatArray(CHARACTERS.length + 1).also {
+        it[CHARACTERS.indexOf('I')] = if (isJ) 0.1f else 0.9f
+        it[CHARACTERS.indexOf('J')] = if (isJ) 0.9f else 0.1f
     }
 }
 

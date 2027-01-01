@@ -7,7 +7,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
-/** Recognizes drawn letters. Owns the single thread that the model has to stay on. */
+/** Recognizes drawn letters and digits. Owns the single thread that the model has to stay on. */
 class LetterRecognizer(private val context: Context) : AutoCloseable {
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -31,8 +31,8 @@ class LetterRecognizer(private val context: Context) : AutoCloseable {
     }
 
     /**
-     * Returns the probability of each letter from A to Z, or null when the strokes are not a letter
-     * or the model isn't available.
+     * Returns the probabilities of the [CHARACTERS] and of everything else, or null when the strokes
+     * are no more than a dot or the model isn't available.
      */
     suspend fun recognize(strokes: List<List<Offset>>): FloatArray? = withContext(dispatcher) {
         try {

@@ -11,7 +11,7 @@ class DottedLetterTest {
         points.map { (x, y) -> Offset(x.toFloat(), y.toFloat()) }
 
     private fun recognize(vararg strokes: List<Offset>) =
-        recognizeDottedLetter(strokes.toList())?.let { p -> 'A' + p.indices.maxBy { p[it] } }
+        recognizeDottedLetter(strokes.toList())?.let { p -> CHARACTERS[p.indices.maxBy { p[it] }] }
 
     private val dot = line(500 to 400)
     private val hook = line(500 to 500, 500 to 700, 490 to 770, 450 to 800, 390 to 790)

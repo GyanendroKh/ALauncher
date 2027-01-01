@@ -159,8 +159,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Adds the drawn letter to the query. A horizontal line removes the last one or adds a space,
-     * depending on its direction.
+     * Adds the drawn letter or digit to the query. A horizontal line removes the last one or adds a
+     * space, depending on its direction.
      */
     fun onScribble(strokes: List<List<Offset>>) {
         when (recognizeHorizontalLine(strokes)) {
