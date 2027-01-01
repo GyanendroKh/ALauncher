@@ -9,7 +9,10 @@ MODEL_FILE = Path(__file__).parent / 'model.pt'
 
 
 class LetterModel(nn.Module):
-    """Takes images of (batch, height, width, 1) and returns the logits of each character."""
+    """Takes images of (batch, height, width, 1) and returns the logits of each class.
+
+    These are the characters, followed by one for everything else.
+    """
 
     def __init__(self, dropout: float = 0.25) -> None:
         super().__init__()
@@ -33,7 +36,7 @@ class LetterModel(nn.Module):
             nn.BatchNorm1d(200),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(200, len(CHARACTERS)),
+            nn.Linear(200, len(CHARACTERS) + 1),
         )
 
     def forward(self, images: torch.Tensor) -> torch.Tensor:

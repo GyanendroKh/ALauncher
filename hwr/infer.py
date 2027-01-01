@@ -9,6 +9,9 @@ import torch
 from dataset import CHARACTERS, load_digits, load_letters
 from model import load_model
 
+# In the order of the classes.
+NAMES = [*CHARACTERS, 'something else']
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -24,9 +27,9 @@ def main() -> None:
         probabilities = load_model()(images[index : index + 1]).softmax(1)[0]
 
     guesses = ', '.join(
-        f'{CHARACTERS[index]} {probabilities[index]:.1%}' for index in probabilities.topk(3).indices
+        f'{NAMES[index]} {probabilities[index]:.1%}' for index in probabilities.topk(3).indices
     )
-    print(f'Image {index} is {CHARACTERS[labels[index]]}, the model says: {guesses}')
+    print(f'Image {index} is {NAMES[labels[index]]}, the model says: {guesses}')
 
     plt.imshow(images[index], cmap='gray')
     plt.title(guesses)

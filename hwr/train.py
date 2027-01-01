@@ -1,21 +1,19 @@
 import torch
 from torch.nn.functional import affine_grid, cross_entropy, grid_sample, max_pool2d
 
-from dataset import Split, load_digits, load_letters
+from dataset import OTHER, load_digits, load_doodles, load_letters, load_strokes
 from model import MODEL_FILE, LetterModel
+from strokes import distort, draw, scribble, uniform
 
-BATCH_SIZE = 64
-EPOCHS = 15
+EPOCHS = 30
 SEED = 0
 
-
-def load_characters(split: Split) -> tuple[torch.Tensor, torch.Tensor]:
-    (letters, letter_labels), (digits, digit_labels) = load_letters(split), load_digits(split)
-    return torch.cat([letters, digits]), torch.cat([letter_labels, digit_labels])
-
-
-def uniform(low: float, high: float, *shape: int, device: torch.device) -> torch.Tensor:
-    return torch.rand(shape, device=device) * (high - low) + low
+# What a batch is made of. The app draws strokes, so the model has to see strokes that are
+# characters as well. It would otherwise only learn to tell images and strokes apart.
+IMAGES = 256
+STROKES = 128
+DOODLES = 48
+SCRIBBLES = 32
 
 
 def augment(images: torch.Tensor) -> torch.Tensor:
@@ -46,24 +44,40 @@ def augment(images: torch.Tensor) -> torch.Tensor:
     return images.permute(0, 2, 3, 1)
 
 
-@torch.inference_mode()
-def evaluate(model: LetterModel, images: torch.Tensor, labels: torch.Tensor) -> tuple[float, float]:
-    """Returns the loss and the accuracy."""
-    model.eval()
-    logits = torch.cat([model(batch) for batch in images.split(1024)])
+def augment_strokes(segments: torch.Tensor) -> torch.Tensor:
+    """Returns images of the strokes, every one a bit different."""
+    stroke_width = uniform(2.5, 3.5, len(segments), 1, 1, device=segments.device)
+    return draw(distort(segments), stroke_width)
 
-    loss = cross_entropy(logits, labels).item()
-    accuracy = (logits.argmax(1) == labels).float().mean().item()
-    return loss, accuracy
+
+@torch.inference_mode()
+def get_accuracy(model: LetterModel, images: torch.Tensor, labels: torch.Tensor) -> float:
+    model.eval()
+    classes = torch.cat([model(batch).argmax(1) for batch in images.split(1024)])
+    return (classes == labels).float().mean().item()
 
 
 def main() -> None:
     torch.manual_seed(SEED)
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
     # Small enough to stay in the memory of the GPU, which is a lot faster than a DataLoader.
-    train_images, train_labels = (x.to(device) for x in load_characters('train'))
-    test_images, test_labels = (x.to(device) for x in load_characters('test'))
+    letters, digits = load_letters('train'), load_digits('train')
+    images = torch.cat([letters[0], digits[0]]).to(device)
+    image_labels = torch.cat([letters[1], digits[1]]).to(device)
+    strokes, stroke_labels = (x.to(device) for x in load_strokes('train'))
+    doodles = load_doodles('train').to(device)
+    others = torch.full((DOODLES + SCRIBBLES,), OTHER, device=device)
+
+    test_strokes, test_stroke_labels = load_strokes('test')
+    test_doodles = load_doodles('test')
+    tests = {
+        'letters': load_letters('test'),
+        'digits': load_digits('test'),
+        'strokes': (draw(test_strokes), test_stroke_labels),
+        'doodles': (draw(test_doodles), torch.full((len(test_doodles),), OTHER)),
+    }
+    tests = {name: (x.to(device), y.to(device)) for name, (x, y) in tests.items()}
 
     model = LetterModel().to(device)
     optimizer = torch.optim.Adam(model.parameters())
@@ -71,14 +85,21 @@ def main() -> None:
 
     for epoch in range(1, EPOCHS + 1):
         model.train()
-        for batch in torch.randperm(len(train_images), device=device).split(BATCH_SIZE):
+        for batch in torch.randperm(len(images), device=device).split(IMAGES):
+            stroke_batch = torch.randint(len(strokes), (STROKES,), device=device)
+            doodle_batch = torch.randint(len(doodles), (DOODLES,), device=device)
+            drawn = [strokes[stroke_batch], doodles[doodle_batch], scribble(SCRIBBLES, device)]
+
+            inputs = torch.cat([augment(images[batch]), augment_strokes(torch.cat(drawn))])
+            labels = torch.cat([image_labels[batch], stroke_labels[stroke_batch], others])
+
             optimizer.zero_grad()
-            cross_entropy(model(augment(train_images[batch])), train_labels[batch]).backward()
+            cross_entropy(model(inputs), labels).backward()
             optimizer.step()
         scheduler.step()
 
-        loss, accuracy = evaluate(model, test_images, test_labels)
-        print(f'Epoch {epoch}/{EPOCHS}: test loss {loss:.4f}, test accuracy {accuracy:.2%}')
+        accuracies = [f'{name} {get_accuracy(model, *test):.1%}' for name, test in tests.items()]
+        print(f'Epoch {epoch}/{EPOCHS}: {", ".join(accuracies)}', flush=True)
 
     torch.save(model.state_dict(), MODEL_FILE)
 
