@@ -1,36 +1,28 @@
 package com.gyanendrokh.alauncher.recognition
 
 import android.content.Context
-import com.google.ai.edge.litert.Accelerator
-import com.google.ai.edge.litert.CompiledModel
-import com.google.ai.edge.litert.Environment
-import com.google.ai.edge.litert.TensorBuffer
-
-private val environment by lazy { Environment.create() }
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 
 /**
- * Runs the letter model trained by the scripts in `hwr/`. Must be created, used and closed on the
- * same background thread, see [LetterRecognizer].
+ * Runs the letter model trained by the scripts in `hwr/`, with the native library built from
+ * `litert/`. Must not be used by multiple threads at once, see [LetterRecognizer].
  */
 class LetterClassifier(context: Context) : AutoCloseable {
 
-    private val model = CompiledModel.create(
-        context.assets,
-        "letters.tflite",
-        CompiledModel.Options(Accelerator.CPU),
-        environment
-    )
-    private val inputs = mutableListOf<TensorBuffer>()
-    private val outputs = mutableListOf<TensorBuffer>()
+    private var handle = context.assets.openFd("letters.tflite").use { file ->
+        file.createInputStream().channel.use {
+            nativeCreate(it.map(FileChannel.MapMode.READ_ONLY, file.startOffset, file.length))
+        }
+    }
 
     init {
-        try {
-            inputs += model.createInputBuffers()
-            outputs += model.createOutputBuffers()
+        check(handle != 0L) { "Unable to load the letter model" }
 
+        try {
             // The first run is the slowest one, don't let the user wait for it.
             classify(FloatArray(LETTER_IMAGE_SIZE * LETTER_IMAGE_SIZE))
-        } catch (e: Exception) {
+        } catch (e: IllegalStateException) {
             close()
             throw e
         }
@@ -38,16 +30,30 @@ class LetterClassifier(context: Context) : AutoCloseable {
 
     /** Returns the probability of each letter, from A to Z. */
     fun classify(image: FloatArray): FloatArray {
-        // LiteRT accepts a shorter array without complaining.
-        require(image.size == LETTER_IMAGE_SIZE * LETTER_IMAGE_SIZE)
+        check(handle != 0L) { "The letter model is closed" }
 
-        inputs[0].writeFloat(image)
-        model.run(inputs, outputs)
-        return outputs[0].readFloat()
+        return checkNotNull(nativeClassify(handle, image)) { "Unable to run the letter model" }
     }
 
     override fun close() {
-        (inputs + outputs).forEach { it.close() }
-        model.close()
+        if (handle != 0L) nativeClose(handle)
+        handle = 0L
+    }
+
+    private companion object {
+        init {
+            System.loadLibrary("letters")
+        }
+
+        /** Returns 0 when the model can't be loaded. Keeps a reference to the buffer. */
+        @JvmStatic
+        external fun nativeCreate(model: ByteBuffer): Long
+
+        /** Returns null when the model can't be run, or when the image has the wrong size. */
+        @JvmStatic
+        external fun nativeClassify(handle: Long, image: FloatArray): FloatArray?
+
+        @JvmStatic
+        external fun nativeClose(handle: Long)
     }
 }

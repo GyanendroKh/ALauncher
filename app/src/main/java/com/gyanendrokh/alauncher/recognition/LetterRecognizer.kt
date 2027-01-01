@@ -3,7 +3,6 @@ package com.gyanendrokh.alauncher.recognition
 import android.content.Context
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
-import com.google.ai.edge.litert.LiteRtException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
@@ -17,11 +16,11 @@ class LetterRecognizer(private val context: Context) : AutoCloseable {
     private val classifier = lazy(LazyThreadSafetyMode.NONE) {
         try {
             LetterClassifier(context)
-        } catch (e: LiteRtException) {
+        } catch (e: IllegalStateException) {
             Log.e(TAG, "Unable to load the letter model", e)
             null
         } catch (e: LinkageError) {
-            Log.e(TAG, "LiteRT is not available for this device", e)
+            Log.e(TAG, "The letter model is not available for this device", e)
             null
         }
     }
@@ -39,7 +38,7 @@ class LetterRecognizer(private val context: Context) : AutoCloseable {
         try {
             recognizeDottedLetter(strokes)
                 ?: rasterizeLetter(strokes)?.let { classifier.value?.classify(it) }
-        } catch (e: LiteRtException) {
+        } catch (e: IllegalStateException) {
             Log.e(TAG, "Unable to recognize a letter", e)
             null
         }
