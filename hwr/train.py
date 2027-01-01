@@ -1,11 +1,12 @@
-from model import create_model
-from os import path
-from load_dataset import load_dataset, normalized_dataset
-from dataset import IMAGE_SIZE
-from tensorflow.keras.callbacks import LearningRateScheduler
-import tensorflow as tf
 import math
+from os import path
 
+import tensorflow as tf
+from tensorflow.keras.callbacks import LearningRateScheduler
+
+from dataset import IMAGE_SIZE
+from load_dataset import load_dataset, normalized_dataset
+from model import create_model
 
 BATCH_SIZE = 64
 EPOCHS = 5
@@ -33,20 +34,11 @@ IMAGE_SHAPE = (IMAGE_SIZE, IMAGE_SIZE, 1)
 
 model = create_model(IMAGE_SHAPE, num_classes)
 decay_callback = LearningRateScheduler(
-    lambda epoch: 0.0001 + 0.02 * math.pow(1.0 / math.e, epoch / 3.0),
-    verbose=1
+    lambda epoch: 0.0001 + 0.02 * math.pow(1.0 / math.e, epoch / 3.0), verbose=1
 )
 
-model.compile(
-    optimizer='adam',
-    loss='sparse_categorical_crossentropy',
-    metrics=['accuracy']
-)
-model.fit(
-    train_ds,
-    validation_data=val_ds,
-    epochs=EPOCHS
-)
+model.compile(optimizer='adam', loss='sparse_categorical_crossentropy', metrics=['accuracy'])
+model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS)
 
 
 model.save('model.h5')

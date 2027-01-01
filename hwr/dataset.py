@@ -1,6 +1,7 @@
-import os
 import gzip
-from typing import Callable
+import os
+from collections.abc import Callable
+
 import numpy as np
 from PIL import Image
 
@@ -8,6 +9,7 @@ IMAGE_SIZE = 28
 
 
 # How to decode http://yann.lecun.com/exdb/mnist/
+
 
 def get_mnist_image_metadata(path: str):
     with gzip.open(path, 'r') as f:
@@ -35,8 +37,7 @@ def get_mnist_images(path: str, count: int) -> np.ndarray:
         f.read(16)  # header
 
         image_data = f.read(IMAGE_SIZE * IMAGE_SIZE * count)
-        images = np.frombuffer(image_data, dtype=np.uint8)\
-            .reshape((count, IMAGE_SIZE, IMAGE_SIZE))
+        images = np.frombuffer(image_data, dtype=np.uint8).reshape((count, IMAGE_SIZE, IMAGE_SIZE))
         return images
 
 

@@ -1,5 +1,5 @@
-.idea
-env
+.venv
+.ruff_cache
 checkpoints
 checkpoints.*
 __pycache__
@@ -10,6 +10,4 @@ dataset/**/*.*
 saved_model
 model.h5
 model.tflite
-*.pyc
-test.py
 classes.txt

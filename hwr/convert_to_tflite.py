@@ -2,7 +2,6 @@ import tensorflow as tf
 
 from dataset import IMAGE_SIZE
 
-
 MODEL_FILE = 'model.h5'
 # Read by LetterClassifier in the app. The app only has the ops that this model uses, run
 # litert/Dockerfile again when they change.

@@ -1,11 +1,11 @@
 import tensorflow as tf
+from matplotlib import pyplot as plt
 
 from dataset import IMAGE_SIZE
-from matplotlib import pyplot as plt
 
 model = tf.keras.models.load_model('model.h5')
 
-with open('classes.txt', 'r') as f:
+with open('classes.txt') as f:
     classes = f.readlines()
 
 
