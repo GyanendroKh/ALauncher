@@ -12,7 +12,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.17"]
+dev = [
+    "pyrefly>=1.5",
+    "ruff>=0.17",
+]
 
 [tool.uv]
 package = false
@@ -25,3 +28,6 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF"]
 
 [tool.ruff.format]
 quote-style = "single"
+
+[tool.pyrefly]
+project-includes = ["*.py"]

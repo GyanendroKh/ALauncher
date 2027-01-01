@@ -28,7 +28,7 @@ def main() -> None:
         num_bits=16,
         algorithm_key=quantizer.AlgorithmName.FLOAT_CASTING,
     )
-    TFLITE_MODEL_FILE.write_bytes(converter.quantize().quantized_model)
+    converter.quantize().export_model(TFLITE_MODEL_FILE, overwrite=True)
 
 
 if __name__ == '__main__':

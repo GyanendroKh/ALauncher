@@ -16,4 +16,5 @@ The app only has the ops that the model uses. Build the native library again whe
 ```sh
 uv run ruff format
 uv run ruff check
+uv run pyrefly check
 ```
