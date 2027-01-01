@@ -1,15 +1,24 @@
 package com.gyanendrokh.alauncher.ui.page
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -25,12 +34,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
@@ -54,8 +68,8 @@ private const val MAX_HOME_APPS = 7
 private val AppItemHeight = 76.dp
 private val ShortWindowHeight = 480.dp
 
-// Covers the app icons. Swipes that start there open the app drawer instead of drawing.
-private val SwipeStripWidth = 80.dp
+// Swipes that start this close to the edge open the app drawer, anywhere else they don't.
+private val SwipeStripWidth = 40.dp
 
 @Composable
 fun HomePage(
@@ -82,6 +96,8 @@ fun HomePage(
             .fillMaxSize()
             // Letters and swipes that start at the edge of the screen are not meant to go back.
             .systemGestureExclusion()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .blockSwipes(endInset = SwipeStripWidth)
             .safeDrawingPadding()
             .padding(vertical = if (isShort) 8.dp else 20.dp)
     ) {
@@ -129,6 +145,35 @@ fun HomePage(
             onAppDrawerClick = onAppDrawerClick,
             drag = drag
         )
+    }
+}
+
+/**
+ * Keeps horizontal swipes from the pager behind this, except for those that start in the strip at
+ * the end that is [endInset] wide.
+ */
+@Composable
+private fun Modifier.blockSwipes(endInset: Dp): Modifier {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    return pointerInput(endInset, isRtl) {
+        awaitEachGesture {
+            // The initial pass comes before the content consumes the touch. It is only consumed
+            // already when it stops the pager while that is still moving.
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            val distanceToEnd = if (isRtl) down.position.x else size.width - down.position.x
+            if (distanceToEnd < endInset.toPx()) return@awaitEachGesture
+
+            // The content is next. Skip its turn, as it consumes the touch.
+            awaitFirstDown(requireUnconsumed = false)
+
+            // Only consumes swipes, so that the content still receives taps.
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                change.consume()
+            } ?: return@awaitEachGesture
+
+            horizontalDrag(start.id) { it.consume() }
+        }
     }
 }
 

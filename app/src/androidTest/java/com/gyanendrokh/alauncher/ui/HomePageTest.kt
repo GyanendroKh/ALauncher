@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,9 +22,13 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.gyanendrokh.alauncher.data.ProfilePackage
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppExtras
@@ -384,6 +390,50 @@ class HomePageTest {
         up(0)
         repeat(4) { moveBy(1, Offset(30f, 0f)) }
         up(1)
+    }
+
+    @Test
+    fun swipeFromTheEdgeOpensTheAppDrawer() {
+        assertEquals(1, pageAfterSwipe(distanceToEdge = 20.dp, y = 0.5f))
+    }
+
+    @Test
+    fun swipeFromTheEdgeWorksNextToTheClock() {
+        assertEquals(1, pageAfterSwipe(distanceToEdge = 20.dp, y = 0.1f))
+    }
+
+    @Test
+    fun swipeAwayFromTheEdgeIsALetter() {
+        assertEquals(0, pageAfterSwipe(distanceToEdge = 60.dp, y = 0.5f))
+        assertEquals(1, scribbles.size)
+    }
+
+    @Test
+    fun swipeAwayFromTheEdgeDoesNothingOnTheClock() {
+        assertEquals(0, pageAfterSwipe(distanceToEdge = 60.dp, y = 0.1f))
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    /** Swipes towards the start at [y], which is a fraction of the height. */
+    private fun pageAfterSwipe(distanceToEdge: Dp, y: Float): Int {
+        val pagerState = PagerState { 2 }
+        composeRule.setContent {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.testTag("pager"),
+                overscrollEffect = null
+            ) { page ->
+                if (page == 0) Home(apps = listOf(app("Maps")))
+            }
+        }
+
+        composeRule.onNodeWithTag("pager").performTouchInput {
+            val start = Offset(width - distanceToEdge.toPx(), height * y)
+            swipe(start, start.copy(x = width * 0.1f), durationMillis = 200)
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        return composeRule.runOnIdle { pagerState.currentPage }
     }
 
     private fun assertPagerIgnores(stroke: TouchInjectionScope.() -> Unit) {
