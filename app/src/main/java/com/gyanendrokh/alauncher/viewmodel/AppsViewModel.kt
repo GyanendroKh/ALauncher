@@ -33,10 +33,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,7 +55,6 @@ data class HomeState(
 
 data class DrawerState(
     val isLoading: Boolean = true,
-    val query: String = "",
     val apps: List<AppEntity> = emptyList()
 )
 
@@ -79,9 +78,6 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     // right when one of them is tapped.
     private val usage = MutableStateFlow(currentUsage())
     private val homeQuery = MutableStateFlow("")
-
-    private val _drawerQuery = MutableStateFlow("")
-    val drawerQuery: StateFlow<String> = _drawerQuery.asStateFlow()
 
     private val _resetEvents =
         MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -137,14 +133,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     val showEvents: StateFlow<Boolean> = preferences.showEvents
     val showBadges: StateFlow<Boolean> = preferences.showBadges
 
-    val drawerState: StateFlow<DrawerState> = combine(visibleApps, drawerQuery) { apps, query ->
-        if (apps == null) return@combine DrawerState()
-
-        DrawerState(
-            isLoading = false,
-            query = query,
-            apps = if (query.isBlank()) apps else apps.search(query)
-        )
+    val drawerState: StateFlow<DrawerState> = visibleApps.map { apps ->
+        if (apps == null) DrawerState() else DrawerState(isLoading = false, apps = apps)
     }.state(DrawerState())
 
     init {
@@ -155,7 +145,6 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     fun reset() {
         usage.value = currentUsage()
         homeQuery.value = ""
-        _drawerQuery.value = ""
         _resetEvents.tryEmit(Unit)
     }
 
@@ -209,10 +198,6 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearHomeQuery() {
         homeQuery.value = ""
-    }
-
-    fun setDrawerQuery(query: String) {
-        _drawerQuery.value = query
     }
 
     /** Returns false when the app can't be opened. */

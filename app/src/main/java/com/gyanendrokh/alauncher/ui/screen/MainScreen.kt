@@ -53,7 +53,6 @@ fun MainScreen(
 
     val home by viewModel.homeState.collectAsStateWithLifecycle()
     val drawer by viewModel.drawerState.collectAsStateWithLifecycle()
-    val drawerQuery by viewModel.drawerQuery.collectAsStateWithLifecycle()
     val dock by viewModel.dock.collectAsStateWithLifecycle()
     val events by viewModel.calendarEvents.collectAsStateWithLifecycle()
 
@@ -110,9 +109,6 @@ fun MainScreen(
     BackHandler(enabled = pagerState.currentPage != 0) {
         scope.launch { pagerState.animateScrollToPage(0) }
     }
-    BackHandler(enabled = pagerState.currentPage != 0 && drawerQuery.isNotEmpty()) {
-        viewModel.setDrawerQuery("")
-    }
     BackHandler(enabled = pagerState.currentPage == 0 && home.query.isNotEmpty()) {
         viewModel.removeLastLetter()
     }
@@ -143,8 +139,6 @@ fun MainScreen(
         } else {
             AppsPage(
                 state = drawer,
-                query = drawerQuery,
-                onQueryChange = viewModel::setDrawerQuery,
                 isActive = pagerState.settledPage == page,
                 actions = actions,
                 onStoreClick = {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,14 +24,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -49,7 +48,6 @@ import com.gyanendrokh.alauncher.data.AppSection
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
-import kotlin.math.min
 import kotlin.math.sign
 
 val FastScrollerWidth = 28.dp
@@ -65,11 +63,13 @@ private const val MAX_SCALE = 2.5f
 private const val MAX_EXTRA_SPACE = 0.5f
 
 // How far the current letter moves away from the edge, so that the finger doesn't cover it.
-private val MaxShift = 36.dp
+private val MaxShift = 76.dp
 
-// The letters are on top of the app icons then, which are dimmed up to this far from the edge.
-private val ScrimWidth = 80.dp
-private const val SCRIM_ALPHA = 0.6f
+// Up to the first distance from the edge, the list is faded the most. From the second one on, it is
+// not faded at all.
+private val FadeStart = 90.dp
+private val FadeEnd = 150.dp
+private const val FADED_ALPHA = 0.25f
 
 // How bright the letters are that are not near the current one.
 private const val MIN_ALPHA = 0.6f
@@ -85,18 +85,26 @@ private fun emphasis(distance: Int): Float =
 private fun spread(distance: Int): Float =
     MAX_EXTRA_SPACE * (0 until distance).map(::emphasis).sum()
 
+/** Tells the list behind a [FastScroller] whether it is used. */
+@Stable
+class FastScrollerState {
+    var isScrolling by mutableStateOf(false)
+        internal set
+}
+
 /**
  * The letters of the [sections] below each other. Touching one of them selects its section. It
  * stands out while it is touched, and so do the letters around it, the closer the more. They also
  * make way for the finger.
  *
- * @param contentPadding space around the letters, which is still dimmed while scrolling
+ * @param state for [fadeBehind], which makes the letters stand out from the list
  */
 @Composable
 fun FastScroller(
     sections: List<AppSection>,
     onSelect: (AppSection) -> Unit,
     modifier: Modifier = Modifier,
+    state: FastScrollerState = remember { FastScrollerState() },
     contentPadding: PaddingValues = PaddingValues()
 ) {
     if (sections.size < 2) return
@@ -105,13 +113,10 @@ fun FastScroller(
     val currentOnSelect by rememberUpdatedState(onSelect)
     var selected by remember(sections) { mutableStateOf<Int?>(null) }
 
-    val scrimAlpha by animateFloatAsState(if (selected != null) SCRIM_ALPHA else 0f)
-
     BoxWithConstraints(
         modifier = modifier
             .width(FastScrollerWidth)
             .fillMaxHeight()
-            .drawBehind { drawScrim(scrimAlpha) }
             .padding(contentPadding)
             // Screen readers scroll the list itself.
             .clearAndSetSemantics {},
@@ -133,13 +138,14 @@ fun FastScroller(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(sectionHeight * sections.size)
-                .pointerInput(sections) {
+                .pointerInput(sections, state) {
                     fun select(y: Float) {
                         val index = (y / size.height * sections.size).toInt()
                             .coerceIn(0, sections.lastIndex)
                         if (index == selected) return
 
                         selected = index
+                        state.isScrolling = true
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         currentOnSelect(sections[index])
                     }
@@ -160,6 +166,7 @@ fun FastScroller(
                             }
                         } finally {
                             selected = null
+                            state.isScrolling = false
                         }
                     }
                 }
@@ -207,26 +214,35 @@ private suspend fun AwaitPointerEventScope.awaitScrollStart(down: PointerInputCh
         isScroll
     } ?: true
 
-/** Gets darker towards the edge of the screen. */
-private fun DrawScope.drawScrim(alpha: Float) {
-    if (alpha == 0f) return
+/**
+ * Fades out the end of the list behind a [FastScroller] while that is used. The letters are on top
+ * of the app icons then. Only the list changes, what is behind it stays the same.
+ */
+@Composable
+fun Modifier.fadeBehind(state: FastScrollerState): Modifier {
+    val fade by animateFloatAsState(if (state.isScrolling) 1f else 0f)
 
-    val isRtl = layoutDirection == LayoutDirection.Rtl
-    val edge = if (isRtl) 0f else size.width
-    val end = if (isRtl) ScrimWidth.toPx() else size.width - ScrimWidth.toPx()
+    return graphicsLayer {
+        // Only what is in this layer is faded.
+        compositingStrategy =
+            if (fade > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        if (fade == 0f) return@drawWithContent
 
-    drawRect(
-        brush = Brush.horizontalGradient(
-            0f to Color.Black,
-            0.6f to Color.Black.copy(alpha = 0.8f),
-            1f to Color.Transparent,
-            startX = edge,
-            endX = end
-        ),
-        topLeft = Offset(min(edge, end), 0f),
-        size = Size(abs(edge - end), size.height),
-        alpha = alpha
-    )
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        fun fromEnd(distance: Dp) = if (isRtl) distance.toPx() else size.width - distance.toPx()
+
+        drawRect(
+            brush = Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = 1 - (1 - FADED_ALPHA) * fade),
+                1f to Color.Black,
+                startX = fromEnd(FadeStart),
+                endX = fromEnd(FadeEnd)
+            ),
+            blendMode = BlendMode.DstIn
+        )
+    }
 }
 
 /**

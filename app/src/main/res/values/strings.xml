@@ -26,7 +26,6 @@
 
     <!-- App drawer -->
     <string name="apps">Apps</string>
-    <string name="search_apps">Search apps</string>
     <string name="open_app_store">App store</string>
     <string name="no_app_store">No app store is installed</string>
     <string name="settings">Settings</string>
