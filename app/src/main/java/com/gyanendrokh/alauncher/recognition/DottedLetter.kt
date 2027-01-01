@@ -10,11 +10,11 @@ private const val MAX_DOT_OVERLAP = 0.1f
 private const val MIN_HOOK_SIZE = 0.15f
 
 /**
- * Returns the probabilities, see [CHARACTERS], when [strokes] are a line with a dot above it,
- * otherwise null.
+ * Returns the probabilities, see [CHARACTERS], when [strokes] are a straight line with a dot above
+ * it, otherwise null.
  *
- * The model is unsure about these, it mixes up "i", "l" and "j". But only "i" and "j" have
- * a dot, and only "j" has a hook to the left.
+ * The model mixes these up with a "j". It is better at telling them apart when the line is curved,
+ * as an "i" may have a curve as well.
  */
 fun recognizeDottedLetter(strokes: List<List<Offset>>): FloatArray? {
     if (strokes.size != 2 || strokes.any { it.isEmpty() }) return null
@@ -42,11 +42,11 @@ fun recognizeDottedLetter(strokes: List<List<Offset>>): FloatArray? {
         val offset = it - top
         (offset.x * direction.y - offset.y * direction.x) / direction.getDistance()
     }
-    val isJ = bend > height * MIN_HOOK_SIZE
+    if (bend > height * MIN_HOOK_SIZE) return null
 
     return FloatArray(CHARACTERS.length + 1).also {
-        it[CHARACTERS.indexOf('I')] = if (isJ) 0.1f else 0.9f
-        it[CHARACTERS.indexOf('J')] = if (isJ) 0.9f else 0.1f
+        it[CHARACTERS.indexOf('I')] = 0.9f
+        it[CHARACTERS.indexOf('J')] = 0.1f
     }
 }
 

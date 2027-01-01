@@ -51,6 +51,10 @@ class LetterClassifierTest {
         val drawings = mapOf(
             'C' to listOf(arc(from = 45, to = 315)),
             'O' to listOf(arc(from = 0, to = 360)),
+            'J' to listOf(
+                line(500 to 500, 500 to 700, 490 to 770, 450 to 800, 390 to 790),
+                line(500 to 400)
+            ),
             'M' to listOf(line(300 to 900, 330 to 400, 480 to 750, 630 to 400, 660 to 900)),
             'T' to listOf(line(300 to 400, 700 to 400), line(500 to 400, 500 to 900)),
             'W' to listOf(line(300 to 400, 400 to 900, 500 to 550, 600 to 900, 700 to 400)),

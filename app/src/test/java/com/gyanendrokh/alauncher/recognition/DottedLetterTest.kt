@@ -32,9 +32,11 @@ class DottedLetterTest {
     }
 
     @Test
-    fun `a hook with a dot is a J`() {
-        assertEquals('J', recognize(hook, dot))
-        assertEquals('J', recognize(hook.reversed(), dot))
+    fun `leaves a curve with a dot to the model`() {
+        assertNull(recognize(hook, dot))
+        assertNull(recognize(hook.reversed(), dot))
+        // A cursive "i", with an upstroke that is longer than its tail.
+        assertNull(recognize(line(350 to 700, 500 to 500, 500 to 780, 570 to 690), dot))
     }
 
     @Test
