@@ -3,13 +3,13 @@ from pathlib import Path
 import torch
 from torch import nn
 
-from dataset import LETTERS
+from dataset import CHARACTERS
 
 MODEL_FILE = Path(__file__).parent / 'model.pt'
 
 
 class LetterModel(nn.Module):
-    """Takes images of (batch, height, width, 1) and returns the logits of each letter."""
+    """Takes images of (batch, height, width, 1) and returns the logits of each character."""
 
     def __init__(self, dropout: float = 0.25) -> None:
         super().__init__()
@@ -33,7 +33,7 @@ class LetterModel(nn.Module):
             nn.BatchNorm1d(200),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(200, len(LETTERS)),
+            nn.Linear(200, len(CHARACTERS)),
         )
 
     def forward(self, images: torch.Tensor) -> torch.Tensor:

@@ -1,12 +1,17 @@
 import torch
 from torch.nn.functional import cross_entropy
 
-from dataset import load_letters
+from dataset import Split, load_digits, load_letters
 from model import MODEL_FILE, LetterModel
 
 BATCH_SIZE = 64
 EPOCHS = 15
 SEED = 0
+
+
+def load_characters(split: Split) -> tuple[torch.Tensor, torch.Tensor]:
+    (letters, letter_labels), (digits, digit_labels) = load_letters(split), load_digits(split)
+    return torch.cat([letters, digits]), torch.cat([letter_labels, digit_labels])
 
 
 @torch.inference_mode()
@@ -25,8 +30,8 @@ def main() -> None:
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     # Small enough to stay in the memory of the GPU, which is a lot faster than a DataLoader.
-    train_images, train_labels = (x.to(device) for x in load_letters('train'))
-    test_images, test_labels = (x.to(device) for x in load_letters('test'))
+    train_images, train_labels = (x.to(device) for x in load_characters('train'))
+    test_images, test_labels = (x.to(device) for x in load_characters('test'))
 
     model = LetterModel().to(device)
     optimizer = torch.optim.Adam(model.parameters())

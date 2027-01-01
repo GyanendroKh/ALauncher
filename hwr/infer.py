@@ -1,4 +1,4 @@
-"""Shows a letter of the test data and what the model thinks it is."""
+"""Shows a letter or digit of the test data and what the model thinks it is."""
 
 import argparse
 import random
@@ -6,7 +6,7 @@ import random
 import matplotlib.pyplot as plt
 import torch
 
-from dataset import LETTERS, load_letters
+from dataset import CHARACTERS, load_digits, load_letters
 from model import load_model
 
 
@@ -15,7 +15,8 @@ def main() -> None:
     parser.add_argument('index', type=int, nargs='?', help='a random one by default')
     index = parser.parse_args().index
 
-    images, labels = load_letters('test')
+    letters, digits = load_letters('test'), load_digits('test')
+    images, labels = torch.cat([letters[0], digits[0]]), torch.cat([letters[1], digits[1]])
     if index is None:
         index = random.randrange(len(images))
 
@@ -23,9 +24,9 @@ def main() -> None:
         probabilities = load_model()(images[index : index + 1]).softmax(1)[0]
 
     guesses = ', '.join(
-        f'{LETTERS[letter]} {probabilities[letter]:.1%}' for letter in probabilities.topk(3).indices
+        f'{CHARACTERS[index]} {probabilities[index]:.1%}' for index in probabilities.topk(3).indices
     )
-    print(f'Image {index} is {LETTERS[labels[index]]}, the model says: {guesses}')
+    print(f'Image {index} is {CHARACTERS[labels[index]]}, the model says: {guesses}')
 
     plt.imshow(images[index], cmap='gray')
     plt.title(guesses)

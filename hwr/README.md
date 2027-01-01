@@ -1,12 +1,12 @@
 # hwr
 
-Trains the model that recognizes the letters drawn in the launcher, with PyTorch and the letters of
-[EMNIST](https://www.nist.gov/itl/products-and-services/emnist-dataset). Needs
-[uv](https://docs.astral.sh/uv/).
+Trains the model that recognizes the letters and digits drawn in the launcher, with PyTorch, the
+letters of [EMNIST](https://www.nist.gov/itl/products-and-services/emnist-dataset) and the digits of
+MNIST. Needs [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv run train.py               # Trains the model, and saves it as model.pt
-uv run infer.py               # Shows what the model thinks of a random letter
+uv run infer.py               # Shows what the model thinks of a random letter or digit
 uv run convert_to_tflite.py   # Replaces the model of the app
 ```
 
