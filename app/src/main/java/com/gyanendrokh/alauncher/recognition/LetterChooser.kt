@@ -1,6 +1,6 @@
 package com.gyanendrokh.alauncher.recognition
 
-// Measured with the EMNIST test data: accepts 97 % of the letters, and ignores 29 % of those the
+// Measured with the EMNIST test data: accepts 97 % of the letters, and ignores 30 % of those the
 // model gets wrong.
 private const val MIN_CONFIDENCE = 0.8f
 
