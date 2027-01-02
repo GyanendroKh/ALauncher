@@ -32,6 +32,10 @@ class LauncherPreferences(context: Context) {
     private val _showEvents = MutableStateFlow(apps.getBoolean(SHOW_EVENTS, false))
     val showEvents: StateFlow<Boolean> = _showEvents.asStateFlow()
 
+    /** Whether the weather is shown. Only has an effect together with the permission. */
+    private val _showWeather = MutableStateFlow(apps.getBoolean(SHOW_WEATHER, false))
+    val showWeather: StateFlow<Boolean> = _showWeather.asStateFlow()
+
     /** Whether icons have badges. Only has an effect together with the access to notifications. */
     private val _showBadges = MutableStateFlow(apps.getBoolean(SHOW_BADGES, false))
     val showBadges: StateFlow<Boolean> = _showBadges.asStateFlow()
@@ -71,6 +75,11 @@ class LauncherPreferences(context: Context) {
         apps.edit { putBoolean(SHOW_EVENTS, enabled) }
     }
 
+    fun setShowWeather(enabled: Boolean) {
+        _showWeather.value = enabled
+        apps.edit { putBoolean(SHOW_WEATHER, enabled) }
+    }
+
     fun setShowBadges(enabled: Boolean) {
         _showBadges.value = enabled
         apps.edit { putBoolean(SHOW_BADGES, enabled) }
@@ -92,6 +101,7 @@ class LauncherPreferences(context: Context) {
         const val SCRIBBLE_LEARNED = "SCRIBBLE_LEARNED"
         const val SEARCH_CONTACTS = "SEARCH_CONTACTS"
         const val SHOW_EVENTS = "SHOW_EVENTS"
+        const val SHOW_WEATHER = "SHOW_WEATHER"
         const val SHOW_BADGES = "SHOW_BADGES"
         const val SEPARATOR = ";"
     }

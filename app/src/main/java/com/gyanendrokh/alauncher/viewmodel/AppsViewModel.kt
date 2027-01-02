@@ -20,6 +20,7 @@ import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.AppShortcut
 import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
+import com.gyanendrokh.alauncher.model.Weather
 import com.gyanendrokh.alauncher.recognition.HorizontalLine
 import com.gyanendrokh.alauncher.recognition.LetterRecognizer
 import com.gyanendrokh.alauncher.recognition.chooseLetter
@@ -72,6 +73,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = (application as LauncherApplication).preferences
     private val contacts = (application as LauncherApplication).contacts
     private val events = (application as LauncherApplication).events
+    private val weatherRepository = (application as LauncherApplication).weather
     private val recognizer = LetterRecognizer(application)
 
     // Only updated when the launcher is left or shown again. The apps would otherwise change places
@@ -125,12 +127,16 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     /** The events of the next days, if the user wants to see them. */
     val calendarEvents: StateFlow<List<CalendarEvent>> = events.items
 
+    /** Null while it is not known, or the user doesn't want to see it. */
+    val weather: StateFlow<Weather?> = weatherRepository.weather
+
     /** Empty unless the user wants to see badges. */
     val notificationCounts: StateFlow<Map<ProfilePackage, Int>> =
         (application as LauncherApplication).notificationCounts.counts
 
     val searchContacts: StateFlow<Boolean> = preferences.searchContacts
     val showEvents: StateFlow<Boolean> = preferences.showEvents
+    val showWeather: StateFlow<Boolean> = preferences.showWeather
     val showBadges: StateFlow<Boolean> = preferences.showBadges
 
     val drawerState: StateFlow<DrawerState> = visibleApps.map { apps ->
@@ -157,6 +163,9 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         // What is upcoming changes even when the calendar doesn't.
         events.refresh()
     }
+
+    /** Call every now and then while the weather is visible. */
+    fun refreshWeather() = weatherRepository.refresh()
 
     /**
      * Adds the drawn letter or digit to the query. A horizontal line removes the last one or adds a
@@ -213,6 +222,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     fun setSearchContacts(enabled: Boolean) = preferences.setSearchContacts(enabled)
 
     fun setShowEvents(enabled: Boolean) = preferences.setShowEvents(enabled)
+
+    fun setShowWeather(enabled: Boolean) = preferences.setShowWeather(enabled)
 
     fun setShowBadges(enabled: Boolean) {
         preferences.setShowBadges(enabled)

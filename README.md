@@ -23,12 +23,16 @@
 - **App menu**: app shortcuts, app info, store page, hide and uninstall.
 - **Glanceable**: the time and date open the clock and calendar, with the next calendar event
   below the date.
+- **Weather**: the clock turns into the sun, or into the moon in its current phase, with clouds,
+  rain, snow, fog or lightning around it.
 - **Notification badges**: the number of notifications on the icons of apps.
 - **Hidden apps**: keep apps off the home screen and out of the list of apps.
 - **Black, white and gray**: a quiet theme that leaves room for the wallpaper.
 
-Contacts, calendar and notifications are off until you turn them on in the settings, and only then
-is the permission asked for. The launcher has no access to the internet.
+Contacts, calendar, weather and notifications are off until you turn them on in the settings, and only
+then is the permission asked for. The internet is only used for the weather: while it is turned on,
+your location, rounded to about 10 km, is sent to [Open-Meteo](https://open-meteo.com), which provides
+the weather data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Building
 

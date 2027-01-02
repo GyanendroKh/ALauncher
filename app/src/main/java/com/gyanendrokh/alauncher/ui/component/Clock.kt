@@ -6,14 +6,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
 import android.text.format.DateUtils
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -27,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -36,17 +33,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.text.util.LocalePreferences
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.CalendarEvent
+import com.gyanendrokh.alauncher.model.Weather
+import com.gyanendrokh.alauncher.model.WeatherCondition
+import com.gyanendrokh.alauncher.model.moonPhase
 import com.gyanendrokh.alauncher.model.next
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
 private val PressShape = RoundedCornerShape(8.dp)
 
@@ -82,8 +80,10 @@ private fun rememberCurrentTime(): Long {
 
 @Composable
 fun ClockWidget(
+    weather: Weather?,
     onTimeClick: () -> Unit,
     onDateClick: () -> Unit,
+    onWeatherClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -101,10 +101,9 @@ fun ClockWidget(
             .fillMaxWidth()
             // The rest of the 20 dp are part of the areas to press.
             .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 modifier = Modifier
                     .clip(PressShape)
@@ -116,32 +115,83 @@ fun ClockWidget(
                 text = time,
                 style = MaterialTheme.typography.displaySmall
             )
-            Text(
-                modifier = Modifier
-                    .clip(PressShape)
-                    .clickable(
-                        onClickLabel = stringResource(R.string.open_calendar),
-                        onClick = onDateClick
+            // The weather moves below the date when there is no room for both, as with large fonts.
+            FlowRow {
+                Text(
+                    modifier = Modifier
+                        .alignByBaseline()
+                        .clip(PressShape)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.open_calendar),
+                            onClick = onDateClick
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    text = date,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (weather != null) {
+                    WeatherText(
+                        weather = weather,
+                        onClick = onWeatherClick,
+                        modifier = Modifier.alignByBaseline()
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                text = date,
-                style = MaterialTheme.typography.titleLarge
-            )
+                }
+            }
         }
 
         val calendar = remember(now) { Calendar.getInstance().apply { timeInMillis = now } }
-        AnalogClock(
-            hour = calendar.get(Calendar.HOUR),
-            minute = calendar.get(Calendar.MINUTE),
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(onClick = onTimeClick)
-                // Screen readers already have the time next to it.
-                .clearAndSetSemantics {}
-                .padding(8.dp)
-                .size(45.dp)
-        )
+        Box {
+            WeatherClock(
+                hour = calendar.get(Calendar.HOUR),
+                minute = calendar.get(Calendar.MINUTE),
+                weather = weather,
+                moonPhase = moonPhase(now),
+                modifier = Modifier.padding(8.dp)
+            )
+            // On top of the clock instead of around it, as the shape would cut off the weather.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .clickable(onClick = onTimeClick)
+                    // Screen readers already have the time next to it.
+                    .clearAndSetSemantics {}
+            )
+        }
     }
+}
+
+/** The temperature in the unit that the user prefers, and the weather in words. */
+@Composable
+private fun WeatherText(weather: Weather, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val temperature = when (LocalePreferences.getTemperatureUnit()) {
+        LocalePreferences.TemperatureUnit.FAHRENHEIT -> weather.celsius * 9 / 5 + 32
+        else -> weather.celsius
+    }.roundToInt()
+
+    val condition = stringResource(
+        when (weather.condition) {
+            WeatherCondition.Clear -> if (weather.isDay) R.string.sunny else R.string.clear_sky
+            WeatherCondition.PartlyCloudy -> R.string.partly_cloudy
+            WeatherCondition.Cloudy -> R.string.cloudy
+            WeatherCondition.Fog -> R.string.fog
+            WeatherCondition.Drizzle -> R.string.drizzle
+            WeatherCondition.Rain -> R.string.rain
+            WeatherCondition.Snow -> R.string.snow
+            WeatherCondition.Thunderstorm -> R.string.thunderstorm
+        }
+    )
+
+    Text(
+        modifier = modifier
+            .clip(PressShape)
+            .clickable(onClickLabel = stringResource(R.string.open_weather), onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        text = stringResource(R.string.temperature_with_condition, temperature, condition),
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** Shows the next one of [events], or nothing when there is none soon. */
@@ -181,29 +231,4 @@ fun NextEvent(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
-}
-
-@Composable
-private fun AnalogClock(hour: Int, minute: Int, modifier: Modifier = Modifier) {
-    val color = LocalContentColor.current
-
-    Canvas(modifier = modifier) {
-        val strokeWidth = 2.dp.toPx()
-        val radius = min(size.width, size.height) / 2 - strokeWidth / 2
-
-        // turn is the part of a full circle, clockwise from the top
-        fun drawHand(turn: Float, length: Float) {
-            val angle = turn * 2 * PI.toFloat() - PI.toFloat() / 2
-            drawLine(
-                color = color,
-                start = center,
-                end = center + Offset(cos(angle), sin(angle)) * length,
-                strokeWidth = strokeWidth
-            )
-        }
-
-        drawCircle(color = color, radius = radius, style = Stroke(strokeWidth))
-        drawHand(turn = minute / 60f, length = radius - 3.dp.toPx())
-        drawHand(turn = (hour + minute / 60f) / 12f, length = radius - 8.dp.toPx())
-    }
 }

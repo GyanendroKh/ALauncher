@@ -19,14 +19,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +59,7 @@ fun SettingsScreen(viewModel: AppsViewModel, onHiddenAppsClick: () -> Unit) {
     val hiddenApps by viewModel.hiddenAppsState.collectAsStateWithLifecycle()
     val searchContacts by viewModel.searchContacts.collectAsStateWithLifecycle()
     val showEvents by viewModel.showEvents.collectAsStateWithLifecycle()
+    val showWeather by viewModel.showWeather.collectAsStateWithLifecycle()
     val showBadges by viewModel.showBadges.collectAsStateWithLifecycle()
 
     var isDefaultLauncher by remember { mutableStateOf(context.isDefaultLauncher()) }
@@ -121,6 +125,17 @@ fun SettingsScreen(viewModel: AppsViewModel, onHiddenAppsClick: () -> Unit) {
         }
 
         item(contentType = "switch") {
+            PermissionSwitch(
+                title = stringResource(R.string.show_weather),
+                summary = stringResource(R.string.show_weather_summary),
+                permission = Manifest.permission.ACCESS_COARSE_LOCATION,
+                isEnabled = showWeather,
+                onEnabledChange = viewModel::setShowWeather,
+                explanation = stringResource(R.string.weather_explanation)
+            )
+        }
+
+        item(contentType = "switch") {
             SwitchItem(
                 title = stringResource(R.string.show_badges),
                 summary = stringResource(R.string.show_badges_summary),
@@ -151,14 +166,18 @@ fun SettingsScreen(viewModel: AppsViewModel, onHiddenAppsClick: () -> Unit) {
     }
 }
 
-/** Asks for [permission] when it is turned on. Without the permission, it is always off. */
+/**
+ * Asks for [permission] when it is turned on, after a dialog with the [explanation] if there is one.
+ * Without the permission, it is always off.
+ */
 @Composable
 private fun PermissionSwitch(
     title: String,
     summary: String,
     permission: String,
     isEnabled: Boolean,
-    onEnabledChange: (Boolean) -> Unit
+    onEnabledChange: (Boolean) -> Unit,
+    explanation: String? = null
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -189,16 +208,46 @@ private fun PermissionSwitch(
         }
     }
 
+    fun turnOn() {
+        if (isGranted) {
+            onEnabledChange(true)
+        } else {
+            couldExplain = canExplain()
+            request.launch(permission)
+        }
+    }
+
+    var isExplaining by rememberSaveable { mutableStateOf(false) }
+    if (isExplaining && explanation != null) {
+        AlertDialog(
+            onDismissRequest = { isExplaining = false },
+            title = { Text(title) },
+            text = { Text(explanation) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        isExplaining = false
+                        turnOn()
+                    }
+                ) { Text(stringResource(R.string.continue_to_permission)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { isExplaining = false }) {
+                    Text(stringResource(R.string.not_now))
+                }
+            }
+        )
+    }
+
     SwitchItem(
         title = title,
         summary = summary,
         isOn = isEnabled && isGranted,
-        onChange = { turnOn ->
-            if (turnOn && !isGranted) {
-                couldExplain = canExplain()
-                request.launch(permission)
-            } else {
-                onEnabledChange(turnOn)
+        onChange = { isOn ->
+            when {
+                !isOn -> onEnabledChange(false)
+                explanation != null -> isExplaining = true
+                else -> turnOn()
             }
         }
     )

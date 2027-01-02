@@ -10,6 +10,7 @@ import com.gyanendrokh.alauncher.data.ContentList
 import com.gyanendrokh.alauncher.data.IconLoader
 import com.gyanendrokh.alauncher.data.LauncherPreferences
 import com.gyanendrokh.alauncher.data.NotificationCounts
+import com.gyanendrokh.alauncher.data.WeatherRepository
 import com.gyanendrokh.alauncher.data.queryContacts
 import com.gyanendrokh.alauncher.data.queryEvents
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ class LauncherApplication : Application() {
             query = ::queryEvents
         )
     }
+    val weather by lazy { WeatherRepository(this, scope, preferences.showWeather) }
 
     override fun onCreate() {
         super.onCreate()

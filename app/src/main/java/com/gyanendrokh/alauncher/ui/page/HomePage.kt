@@ -50,6 +50,8 @@ import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.HomeRow
+import com.gyanendrokh.alauncher.model.Weather
+import com.gyanendrokh.alauncher.model.WeatherCondition
 import com.gyanendrokh.alauncher.model.homeRows
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
@@ -75,6 +77,7 @@ private val SwipeStripWidth = 40.dp
 fun HomePage(
     state: HomeState,
     events: List<CalendarEvent>,
+    weather: Weather?,
     dock: List<AppEntity>,
     actions: AppActions,
     contactActions: ContactActions,
@@ -84,6 +87,7 @@ fun HomePage(
     onAppDrawerClick: () -> Unit,
     onTimeClick: () -> Unit,
     onDateClick: () -> Unit,
+    onWeatherClick: () -> Unit,
     onEventClick: (CalendarEvent) -> Unit,
     modifier: Modifier = Modifier,
     drag: AppDragState = remember { AppDragState() }
@@ -104,7 +108,7 @@ fun HomePage(
         if (isShort) {
             Row(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    ClockWidget(onTimeClick = onTimeClick, onDateClick = onDateClick)
+                    ClockWidget(weather, onTimeClick, onDateClick, onWeatherClick)
                     QueryBar(state, events, onClearQuery, onEventClick)
                 }
 
@@ -120,7 +124,7 @@ fun HomePage(
                 )
             }
         } else {
-            ClockWidget(onTimeClick = onTimeClick, onDateClick = onDateClick)
+            ClockWidget(weather, onTimeClick, onDateClick, onWeatherClick)
 
             QueryBar(state, events, onClearQuery, onEventClick)
 
@@ -292,6 +296,7 @@ private fun HomePagePreview() {
         HomePage(
             state = HomeState(isLoading = false, query = "C", apps = apps),
             events = emptyList(),
+            weather = Weather(WeatherCondition.PartlyCloudy, celsius = 21.0, isDay = true),
             dock = apps,
             actions = AppActions(),
             contactActions = ContactActions(),
@@ -301,6 +306,7 @@ private fun HomePagePreview() {
             onAppDrawerClick = {},
             onTimeClick = {},
             onDateClick = {},
+            onWeatherClick = {},
             onEventClick = {}
         )
     }

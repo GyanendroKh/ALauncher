@@ -11,6 +11,17 @@
     <!-- Showing the next event below the date. Only asked for when the user turns it on. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
+    <!-- Showing the weather around the clock. Only asked for when the user turns it on. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Only used to load the weather. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Devices without location can still use everything else. -->
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+
     <!-- Makes every app with a launcher icon visible, which is all a launcher needs. -->
     <queries>
         <intent>

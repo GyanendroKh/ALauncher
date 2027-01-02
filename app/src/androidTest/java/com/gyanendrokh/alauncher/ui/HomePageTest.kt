@@ -35,6 +35,8 @@ import com.gyanendrokh.alauncher.model.AppExtras
 import com.gyanendrokh.alauncher.model.AppShortcut
 import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
+import com.gyanendrokh.alauncher.model.Weather
+import com.gyanendrokh.alauncher.model.WeatherCondition
 import com.gyanendrokh.alauncher.theme.LauncherTheme
 import com.gyanendrokh.alauncher.ui.component.AppActions
 import com.gyanendrokh.alauncher.ui.component.AppDragHost
@@ -64,9 +66,10 @@ class HomePageTest {
         dock: List<AppEntity> = emptyList(),
         query: String = "",
         contacts: List<Contact> = emptyList(),
-        events: List<CalendarEvent> = emptyList()
+        events: List<CalendarEvent> = emptyList(),
+        weather: Weather? = null
     ) {
-        composeRule.setContent { Home(apps, dock, query, contacts, events) }
+        composeRule.setContent { Home(apps, dock, query, contacts, events, weather) }
     }
 
     @Composable
@@ -76,6 +79,7 @@ class HomePageTest {
         query: String = "",
         contacts: List<Contact> = emptyList(),
         events: List<CalendarEvent> = emptyList(),
+        weather: Weather? = null,
         drag: AppDragState = remember { AppDragState() }
     ) {
         LauncherTheme {
@@ -87,6 +91,7 @@ class HomePageTest {
                     contacts = contacts
                 ),
                 events = events,
+                weather = weather,
                 dock = dock,
                 actions = AppActions(
                     open = { app, bounds ->
@@ -110,6 +115,7 @@ class HomePageTest {
                 onAppDrawerClick = {},
                 onTimeClick = { opened += "clock" },
                 onDateClick = { opened += "calendar" },
+                onWeatherClick = { opened += "weather" },
                 onEventClick = { opened += it.title },
                 drag = drag
             )
@@ -221,6 +227,18 @@ class HomePageTest {
         composeRule.onNodeWithText("Standup", substring = true).performClick()
 
         composeRule.runOnIdle { assertEquals(listOf("Standup"), opened) }
+    }
+
+    @Test
+    fun weatherIsShownNextToTheDateAndCanBeOpened() {
+        setContent(
+            apps = emptyList(),
+            weather = Weather(WeatherCondition.Rain, celsius = 0.0, isDay = true)
+        )
+
+        composeRule.onNodeWithText("Rain", substring = true).performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf("weather"), opened) }
     }
 
     @Test

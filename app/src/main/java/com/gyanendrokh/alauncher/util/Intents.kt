@@ -20,6 +20,7 @@ import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
+import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.model.AppEntity
 import com.gyanendrokh.alauncher.model.CalendarEvent
 import com.gyanendrokh.alauncher.model.Contact
@@ -87,6 +88,14 @@ fun Context.searchWeb(query: String): Boolean =
     )
 
 fun Context.openCalendar(): Boolean = tryStartActivity(mainIntent(Intent.CATEGORY_APP_CALENDAR))
+
+/** Apps for the weather have a category since Android 13. Searches the web without one. */
+fun Context.openWeather(): Boolean {
+    val isOpen = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            tryStartActivity(mainIntent(Intent.CATEGORY_APP_WEATHER))
+
+    return isOpen || searchWeb(getString(R.string.weather_query))
+}
 
 fun Context.openEvent(event: CalendarEvent): Boolean = tryStartActivity(
     newTaskIntent(

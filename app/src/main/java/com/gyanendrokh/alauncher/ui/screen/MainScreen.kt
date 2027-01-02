@@ -6,13 +6,17 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gyanendrokh.alauncher.R
 import com.gyanendrokh.alauncher.data.AppRepository
 import com.gyanendrokh.alauncher.model.AppEntity
@@ -29,6 +33,7 @@ import com.gyanendrokh.alauncher.util.openCalendar
 import com.gyanendrokh.alauncher.util.openClock
 import com.gyanendrokh.alauncher.util.openContact
 import com.gyanendrokh.alauncher.util.openEvent
+import com.gyanendrokh.alauncher.util.openWeather
 import com.gyanendrokh.alauncher.util.searchWeb
 import com.gyanendrokh.alauncher.util.storePageIntent
 import com.gyanendrokh.alauncher.util.text
@@ -36,8 +41,11 @@ import com.gyanendrokh.alauncher.util.tryStartActivity
 import com.gyanendrokh.alauncher.util.uninstall
 import com.gyanendrokh.alauncher.viewmodel.AppsViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val WEATHER_CHECK_MILLIS = 10 * 60 * 1000L
 
 @Composable
 fun MainScreen(
@@ -55,6 +63,18 @@ fun MainScreen(
     val drawer by viewModel.drawerState.collectAsStateWithLifecycle()
     val dock by viewModel.dock.collectAsStateWithLifecycle()
     val events by viewModel.calendarEvents.collectAsStateWithLifecycle()
+    val weather by viewModel.weather.collectAsStateWithLifecycle()
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, viewModel) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Also while the launcher stays open, such as on a device that is charging.
+            while (true) {
+                viewModel.refreshWeather()
+                delay(WEATHER_CHECK_MILLIS)
+            }
+        }
+    }
 
     val actions = remember(context, resources, viewModel, pagerState, drag, onOpenApp, dock) {
         AppActions(
@@ -120,6 +140,7 @@ fun MainScreen(
             HomePage(
                 state = home,
                 events = events,
+                weather = weather,
                 dock = dock,
                 actions = actions,
                 contactActions = contactActions,
@@ -133,6 +154,7 @@ fun MainScreen(
                 onAppDrawerClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                 onTimeClick = { if (!context.openClock()) context.toast(resources.getString(R.string.no_clock)) },
                 onDateClick = { if (!context.openCalendar()) context.toast(resources.getString(R.string.no_calendar)) },
+                onWeatherClick = { if (!context.openWeather()) context.toast(resources.getString(R.string.no_weather)) },
                 onEventClick = { if (!context.openEvent(it)) context.toast(resources.getString(R.string.no_calendar)) },
                 drag = drag
             )
