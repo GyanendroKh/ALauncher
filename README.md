@@ -70,3 +70,8 @@ docker build -f litert/Dockerfile --output app/src/main/jniLibs .   # Rebuilds t
 ```
 
 See [`hwr/README.md`](hwr/README.md) for more, and for the licenses of the datasets.
+
+## License
+
+[MIT](LICENSE). The datasets used to train the model have their own licenses, see
+[`hwr/README.md`](hwr/README.md).
